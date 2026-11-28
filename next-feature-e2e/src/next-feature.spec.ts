@@ -319,6 +319,14 @@ export async function GET() {
                 .flatMap((scope) => scope.spans)
                 .find((span) => span.spanId === spanId)
             );
+            if (!clientSpan) {
+              // what the collector received, to tell a missing export from a different span
+              const summary = exported
+                .flatMap((traces) => traces.resourceSpans)
+                .flatMap((resource) => resource.scopeSpans)
+                .map((scope) => `${scope.scope.name}: ${scope.spans.map((span) => `${span.name} ${span.traceId}/${span.spanId}`).join(', ')}`);
+              throw new Error(`no @next-feature/client span ${spanId} (traceparent ${traceparent}); exported:\n${summary.join('\n')}`);
+            }
             expect(clientSpan).toMatchObject({ traceId, name: 'GET', kind: 3 });
             const allSpans = exported.flatMap((traces) => traces.resourceSpans).flatMap((r) => r.scopeSpans).flatMap((s) => s.spans);
             // Next.js' own request span is the client span's ancestor, in the same trace

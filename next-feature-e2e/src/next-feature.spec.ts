@@ -337,10 +337,10 @@ export async function GET() {
             // Next.js' own request span is the client span's ancestor, in the same trace
             expect(allSpans.some((span) => span.spanId === clientSpan?.parentSpanId)).toBe(true);
 
-            const probeLog = traced.logs().find((line) => line['msg'] === 'trace probe');
+            const probeLog = await traced.log('trace probe');
             expect(probeLog).toMatchObject({ service: 'web', trace_id: traceId });
           } finally {
-            traced.stop();
+            await traced.stop();
           }
 
           // without the OTLP variables: nothing exported, no trace headers, no startup error
@@ -351,12 +351,14 @@ export async function GET() {
             const response = await httpGet('http://127.0.0.1:3998/api/trace-probe');
             expect(JSON.parse(response.body)).toMatchObject({ success: true, data: [] });
             expect(backendHeaders[0]?.['traceparent']).toBeUndefined();
-            expect(untraced.logs().find((line) => line['msg'] === 'trace probe')).not.toHaveProperty('trace_id');
+            const probeLog = await untraced.log('trace probe');
+            expect(probeLog).toMatchObject({ service: 'web' });
+            expect(probeLog).not.toHaveProperty('trace_id');
             await new Promise((resolve) => setTimeout(resolve, 6000));
             expect(exported).toEqual([]);
             expect(untraced.output()).not.toMatch(/Error:|ECONNREFUSED|OTLP/);
           } finally {
-            untraced.stop();
+            await untraced.stop();
           }
         } finally {
           backend.server.close();
@@ -377,12 +379,20 @@ export async function GET() {
       const child = serveWeb(port, { ...appEnv(), ...env });
       child.stdout.on('data', (chunk) => (output += chunk));
       child.stderr.on('data', (chunk) => (output += chunk));
-      const stop = () => {
+      const exited = new Promise<void>((resolve) => child.on('exit', () => resolve()));
+      const kill = (signal: NodeJS.Signals) => {
         try {
-          process.kill(-(child.pid as number), 'SIGTERM');
+          process.kill(-(child.pid as number), signal);
         } catch {
           // already exited
         }
+      };
+      // waits for the exit, so the next server can bind the same port (and its health check doesn't reach this one)
+      const stop = async () => {
+        kill('SIGTERM');
+        const timer = setTimeout(() => kill('SIGKILL'), 10_000);
+        await exited;
+        clearTimeout(timer);
       };
       let lastError: unknown;
       const up = await waitFor(async () => {
@@ -396,7 +406,7 @@ export async function GET() {
         }
       });
       if (!up) {
-        stop();
+        await stop();
         throw new Error(`next start didn't come up (last health check: ${String(lastError)}):\n${output}`);
       }
       const logs = () =>
@@ -404,7 +414,9 @@ export async function GET() {
           .split('\n')
           .filter((line) => line.startsWith('{'))
           .map((line) => JSON.parse(line) as Record<string, unknown>);
-      return { stop, logs, output: () => output };
+      // pino writes asynchronously and the line arrives through nx serve: it can trail the response
+      const log = (msg: string) => waitFor(() => logs().find((line) => line['msg'] === msg));
+      return { stop, logs, log, output: () => output };
     }
 
     it(

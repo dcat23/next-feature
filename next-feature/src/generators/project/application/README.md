@@ -284,7 +284,7 @@ With logging (unless `--skipLogging`), the app also gets OpenTelemetry tracing o
 
 Once enabled, a trace covers:
 - Next.js' own spans for each request, route handler and render, and `fetch` calls
-- every `ApiClient` request (a CLIENT span per attempt, `http.request.method`, `url.full` without the query string, `http.response.status_code`), with W3C `traceparent` sent to the backend so its spans join the trace (`tracing: false` per client turns this off)
+- every outgoing `fetch` and `http`/`https` request, including the `ApiClient`'s (axios uses `node:http`): `@vercel/otel`'s fetch instrumentation records a CLIENT span per request. W3C `traceparent` goes to the backends in `propagateContextUrls()` (`lib/config/tracing.ts`), by default every `<NAME>_API_URL`, so the backend's spans join the trace. Add other backends you call there; other URLs get no trace headers
 - server log lines from `@next-feature/logging`, which carry the active span's `trace_id` / `span_id`
 
 Configuration uses the standard OpenTelemetry variables only, so any OTLP backend works (Grafana Tempo/Cloud, Honeycomb, Datadog, New Relic, Axiom, an OpenTelemetry Collector, ...). They're documented in `.env.example` under `### TRACING ###`:

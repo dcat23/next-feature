@@ -94,7 +94,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=https://api.honeycomb.io      # or your collector, G
 OTEL_EXPORTER_OTLP_HEADERS=x-honeycomb-team=<api-key>    # the backend's credentials
 ```
 
-Then a request's trace includes Next.js' own spans, every `ApiClient` call to your backend (with W3C `traceparent` sent along, so the backend's spans join the trace), and the request's log lines carry its `trace_id` and `span_id`, so your backend can link logs and traces. In busy apps, sample with `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1`. On Vercel, its OpenTelemetry integration also enables it. Details: [application: tracing](./src/generators/project/application/README.md#tracing).
+Then a request's trace includes Next.js' own spans, every `ApiClient` call to your backend (with W3C `traceparent` sent to the `<NAME>_API_URL` backends, so their spans join the trace), and the request's log lines carry its `trace_id` and `span_id`, so your backend can link logs and traces. In busy apps, sample with `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1`. On Vercel, its OpenTelemetry integration also enables it. Details: [application: tracing](./src/generators/project/application/README.md#tracing).
 
 ### Health and readiness
 

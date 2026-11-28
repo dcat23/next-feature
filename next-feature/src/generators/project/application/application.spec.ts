@@ -253,7 +253,10 @@ describe('application generator', () => {
       expect(instrumentation.indexOf('registerTracing()')).toBeLessThan(instrumentation.indexOf('registerPino('));
       const tracing = tree.read('apps/test/lib/config/tracing.ts', 'utf-8');
       expect(tracing).toContain("import { registerOTel } from '@vercel/otel';");
-      expect(tracing).toContain("registerOTel({ serviceName: 'test' });");
+      expect(tracing).toContain("serviceName: 'test',");
+      // traceparent goes to the API clients' backends (<NAME>_API_URL)
+      expect(tracing).toContain('instrumentationConfig: { fetch: { propagateContextUrls: propagateContextUrls() } },');
+      expect(tracing).toContain("key.endsWith('_API_URL')");
       expect(tracing).toContain('if (!isTracingConfigured()) return;');
       expect(tracing).toContain("'OTEL_EXPORTER_OTLP_ENDPOINT',");
       expect(tracing).toContain("env.OTEL_SDK_DISABLED === 'true'");

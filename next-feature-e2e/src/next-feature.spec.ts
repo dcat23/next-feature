@@ -315,7 +315,8 @@ export async function GET() {
               exported
                 .flatMap((traces) => traces.resourceSpans)
                 .flatMap((resource) => resource.scopeSpans)
-                .filter((scope) => scope.scope.name === '@next-feature/client')
+                // @vercel/otel traces the ApiClient's (axios) request through node:http
+                .filter((scope) => scope.scope.name === '@vercel/otel/fetch')
                 .flatMap((scope) => scope.spans)
                 .find((span) => span.spanId === spanId)
             );
@@ -325,10 +326,14 @@ export async function GET() {
                 .flatMap((traces) => traces.resourceSpans)
                 .flatMap((resource) => resource.scopeSpans)
                 .map((scope) => `${scope.scope.name}: ${scope.spans.map((span) => `${span.name} ${span.traceId}/${span.spanId}`).join(', ')}`);
-              throw new Error(`no @next-feature/client span ${spanId} (traceparent ${traceparent}); exported:\n${summary.join('\n')}`);
+              throw new Error(`no @vercel/otel/fetch span ${spanId} (traceparent ${traceparent}); exported:\n${summary.join('\n')}`);
             }
-            expect(clientSpan).toMatchObject({ traceId, name: 'GET', kind: 3 });
-            const allSpans = exported.flatMap((traces) => traces.resourceSpans).flatMap((r) => r.scopeSpans).flatMap((s) => s.spans);
+            expect(clientSpan).toMatchObject({ traceId, kind: 3 });
+            expect(clientSpan?.name).toContain(`GET http://127.0.0.1:${backend.port}/users`);
+            const scopes = exported.flatMap((traces) => traces.resourceSpans).flatMap((r) => r.scopeSpans);
+            // ApiClient's own spans are opt-in (tracing: true): one client span per call
+            expect(scopes.some((scope) => scope.scope.name === '@next-feature/client')).toBe(false);
+            const allSpans = scopes.flatMap((s) => s.spans);
             // Next.js' own request span is the client span's ancestor, in the same trace
             expect(allSpans.some((span) => span.spanId === clientSpan?.parentSpanId)).toBe(true);
 

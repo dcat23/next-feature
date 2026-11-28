@@ -28,12 +28,14 @@ type Handler = (config: InternalAxiosRequestConfig) => {
   data?: unknown;
 };
 
+/** A client with tracing enabled (it's opt-in), unless `config` says otherwise */
 function createClient(handler: Handler, config: ApiClientConfig = {}) {
   const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
   const client = new ApiClient({
     baseURL: 'http://api.test:8080/v1',
     retryDelay: 0,
     logger,
+    tracing: true,
     ...config,
   });
   const requests: InternalAxiosRequestConfig[] = [];
@@ -175,9 +177,9 @@ describe('ApiClient tracing', () => {
       );
     });
 
-    it('traces nothing with tracing: false', async () => {
+    it('traces nothing by default', async () => {
       const { client, requests } = createClient(() => ({ status: 200 }), {
-        tracing: false,
+        tracing: undefined,
       });
       await inParent(() => client.get('/users'));
       expect(clientSpans()).toEqual([]);

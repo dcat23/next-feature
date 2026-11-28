@@ -408,11 +408,11 @@ describe('feature generator', () => {
   describe('client tracing', () => {
     const options: FeatureGeneratorSchema = { name: 'apiClient', type: 'client', skipFormat: true };
 
-    it('should trace requests in the axios interceptors unless tracing is false', async () => {
+    it('should trace requests in the axios interceptors only with tracing: true', async () => {
       await featureGenerator(tree, options);
       const client = tree.read('features/apiClient/src/lib/client.ts', 'utf-8');
       expect(client).toContain("import { endRequestSpan, startRequestSpan } from './tracing';");
-      expect(client).toContain('if (this.config.tracing !== false) {');
+      expect(client).toContain('if (this.config.tracing) {');
       expect(client).toContain('endRequestSpan(response.config, response.status);');
       expect(client).toContain('endRequestSpan(originalRequest, error.response?.status, error);');
       const tracing = tree.read('features/apiClient/src/lib/tracing.ts', 'utf-8');

@@ -11,7 +11,10 @@ import {
 import type { AxiosRequestHeaders, InternalAxiosRequestConfig } from 'axios';
 
 /**
- * OpenTelemetry client spans for ApiClient requests. Without a registered
+ * OpenTelemetry client spans for ApiClient requests, when `tracing: true`
+ * (off by default: generated apps trace outgoing requests with @vercel/otel's
+ * http/fetch instrumentation instead, so these would duplicate its spans).
+ * Without a registered
  * tracer provider (the app's instrumentation.ts registers one only when an
  * OTLP endpoint is configured) every call here is a no-op: spans don't
  * record and no trace headers are sent.

@@ -113,7 +113,7 @@ export class ApiClient {
         'onAuthenticated failed; sending the request without it'
       );
     }
-    if (this.config.tracing !== false) {
+    if (this.config.tracing) {
       startRequestSpan(config, this.instance.getUri(config));
     }
     return config;

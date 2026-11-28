@@ -193,7 +193,7 @@ features/[name]/src/
 | `onRefreshToken` | - | Returns the new token. Throwing or returning an empty token fails the refresh |
 | `onUnauthorized` / `onRefreshTokenExpired` | - | Called when the refresh fails / when the refreshed token is rejected too |
 | `skipRefreshPaths` | `[]` | URL patterns (e.g. login) that never trigger a refresh |
-| `tracing` | `true` | OpenTelemetry client span per request attempt, and W3C `traceparent` sent to the backend. No-op until the app registers tracing (see the [application generator](../application/README.md#tracing)). Set `false` if an HTTP instrumentation already traces outgoing requests |
+| `tracing` | `false` | Record an OpenTelemetry client span per request attempt and send W3C `traceparent` to the backend. Generated apps don't need it: `@vercel/otel` already traces axios' requests and propagates the context to the `<NAME>_API_URL` backends (see the [application generator](../application/README.md#tracing)), so this would duplicate its spans. Enable it with an SDK that has no HTTP instrumentation. No-op without a registered tracer provider |
 
 Clients in `lib/config/client.ts` are module-level, so one instance serves every request the server handles. Token refreshes are keyed by the request's expired `Authorization` header: concurrent requests with the same token share one refresh, and requests from other users are never retried with it.
 

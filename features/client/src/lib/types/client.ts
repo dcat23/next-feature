@@ -37,10 +37,12 @@ export interface ApiClientConfig {
   /** Defaults to the console */
   logger?: ApiClientLogger;
   /**
-   * OpenTelemetry client spans for each request, with the trace context sent
-   * to the backend (W3C `traceparent`). No-op unless the app registers
-   * tracing (instrumentation.ts, OTLP endpoint configured). Default: true;
-   * set false when an HTTP instrumentation already traces outgoing requests.
+   * Record an OpenTelemetry client span for each request and send its trace
+   * context to the backend (W3C `traceparent`). Default: false. Generated
+   * apps don't need it: `@vercel/otel` (lib/config/tracing.ts) already traces
+   * outgoing http/fetch requests, including axios', and propagates the
+   * context to the `*_API_URL` backends. Enable it with an SDK that has no
+   * HTTP instrumentation; it's a no-op without a registered tracer provider.
    */
   tracing?: boolean;
   /**

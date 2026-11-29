@@ -156,9 +156,9 @@ describe('action generator', () => {
     expect(tree.exists(hookFile)).toBeFalsy();
   });
 
-  it('should reject the removed db action type', () => {
+  it('should offer the api, form and db (database feature) action types', () => {
     const schema = require('./schema.json');
-    expect(schema.properties.actionType.enum).toEqual(['api', 'form']);
+    expect(schema.properties.actionType.enum).toEqual(['api', 'form', 'db']);
   });
 
   describe('api clients', () => {

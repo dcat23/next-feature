@@ -87,7 +87,7 @@ describe('agent files', () => {
       const table = renderOptions(action);
       expect(table).toMatch(/^\| `--name` \(positional\) \| string \| required \|/m);
       expect(table).toMatch(/^\| `--projectName`, `-p` \| string \| required \|/m);
-      expect(table).toMatch(/^\| `--actionType`, `-a` \(positional\) \| `api` \\\| `form` \| `api` \|/m);
+      expect(table).toMatch(/^\| `--actionType`, `-a` \(positional\) \| `api` \\\| `form` \\\| `db` \| `api` \|/m);
       expect(table).toMatch(/^\| `--useHook`.* \| boolean \| `false` \|/m);
     });
 

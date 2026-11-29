@@ -18,7 +18,8 @@ exactly two ways (verified 2026-11-29), and both get restored:
   `repository`)
 - the repo-only specs, which aren't in the templates and are deleted:
   `client/src/lib/{client,tracing}.spec.ts`,
-  `client/src/lib/actions/with-api.spec.ts`, `logging/src/lib/tracing.spec.ts`
+  `client/src/lib/actions/with-api.spec.ts`, `client/src/lib/utils/prisma.spec.ts`,
+  `logging/src/lib/tracing.spec.ts`
 
 (`features/*/.env` is gitignored local config: the generator rewrites it,
 which doesn't matter.)
@@ -58,7 +59,9 @@ Each run writes its files, then runs a `pnpm install` that step 4 throws away
 pnpm 11 can wait on a confirmation prompt with no TTY and hang indefinitely
 (seen: 42 minutes). With it, a run takes about a minute. If it still hangs,
 check that `features/<name>` was written, then kill the `pnpm install` and
-continue.
+continue. The client run's install fails with `ERR_PNPM_WORKSPACE_PKG_NOT_FOUND`
+for `@next-feature/logging` (removed in step 2, and the root depends on it):
+expected, its files are already written and the logging run's install passes.
 
 ## 4. Restore what the generator doesn't know
 
@@ -70,7 +73,8 @@ done
 git ls-files -d -- 'features/*.spec.ts' | xargs -r git restore --   # repo-only specs
 cp tmp/regen-backup/package.json tmp/regen-backup/tsconfig.base.json tmp/regen-backup/pnpm-lock.yaml .
 pnpm install --frozen-lockfile     # resyncs node_modules; fails if a restored file and the lockfile disagree
-git status --short -- package.json pnpm-lock.yaml tsconfig.base.json   # empty
+git restore .gitignore             # Nx's library generator strips its trailing newline
+git status --short -- package.json pnpm-lock.yaml tsconfig.base.json .gitignore   # empty
 ```
 
 - Specs: if the template change also changes a spec's subject, update the spec

@@ -39,11 +39,12 @@ export const GENERATOR_GUIDE: Record<string, GeneratorGuide> = {
   action: {
     group: 'code',
     summary:
-      'A server-only API call wrapped in `withApi`, plus its request/response contract (`--useTypes`), a TanStack Query hook and `\'use server\'` wrapper (`--useHook`), or a form action (`--actionType=form`). The HTTP method comes from the name prefix (see Action names). Creates `lib/config/client.ts` on first use.',
+      'A server-only API call wrapped in `withApi`, plus its request/response contract (`--useTypes`), a TanStack Query hook and `\'use server\'` wrapper (`--useHook`), or a form action (`--actionType=form`). `--actionType=db` queries a database feature\'s Prisma client instead, with the contract built from the model the name refers to (`getUsers` → `User`). The HTTP method comes from the name prefix (see Action names). API actions create `lib/config/client.ts` on first use.',
     examples: [
       'action getUsers -p users --useTypes --useHook',
       'action createUser -p users --actionType=form --useTypes',
       'action getInvoices -p billing --apiClient=payments',
+      'action createUser -p shop --actionType=db --useHook',
     ],
   },
   hook: {

@@ -44,7 +44,7 @@ npx nx format:write
 # Run a specific generator (e.g., create a server action)
 npx nx g next-feature:action --name=getUser --actionType=api --projectName=myfeature
 
-# Run e2e tests (local registry; restores nothing: afterwards `git restore` the four package.json versions it sets to 0.0.0-e2e)
+# Run e2e tests (local registry; restores nothing: afterwards `git restore` the four package.json versions it sets to 0.0.0-e2e, see the `e2e` skill)
 npx nx e2e next-feature-e2e
 
 # View the dependency graph
@@ -267,6 +267,16 @@ Commit conventions:
 - `docs`, `chore`, `ci`, `test` commits are hidden from the changelog and don't bump the version
 
 Package manager: `pnpm` (use `pnpm install`, not npm or yarn)
+
+## Repo Skills
+
+`.claude/skills/` holds the repeatable workflows for developing this repo (committed; `.claude/worktrees` and `settings.local.json` are gitignored, and worktrees must stay ignored or Nx sees duplicate project names):
+- `e2e` - run `next-feature-e2e`, then restore the four `0.0.0-e2e` package.json versions
+- `regen-features` - regenerate `features/client` and `features/logging` from their templates, restoring the committed feature `package.json`s (version, `repository`), root `package.json`, lockfile and `tsconfig.base.json` paths
+- `release` - Release workflow dry run, review with the user, real run, then verify npm and the GitHub release
+- `issue-to-pr` - issue form to branch, conventional commit and PR (template, milestone, `breaking` label)
+
+Update the matching skill when one of these workflows changes.
 
 ## Common Task Patterns
 

@@ -1,3 +1,16 @@
+## 0.2.4 (2026-11-29)
+
+### 🚀 Features
+
+- **action:** add a database action type ([#39](https://github.com/dcat23/next-feature/issues/39), [#69](https://github.com/dcat23/next-feature/issues/69))
+- **database:** generate a database feature library (kind: prisma) ([#39](https://github.com/dcat23/next-feature/issues/39), [#68](https://github.com/dcat23/next-feature/issues/68))
+- **preset:** ship an agent skill and AGENTS.md into generated workspaces ([#66](https://github.com/dcat23/next-feature/issues/66))
+- **preset:** configure Nx's MCP server in generated workspaces ([#67](https://github.com/dcat23/next-feature/issues/67))
+
+### ❤️ Thank You
+
+- Devin Catuns
+
 ## 0.2.3 (2026-11-29)
 
 ### 🚀 Features

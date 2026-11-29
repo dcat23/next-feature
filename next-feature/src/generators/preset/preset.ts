@@ -1,5 +1,6 @@
 import { formatFiles, generateFiles, GeneratorCallback, names, runTasksInSerial, Tree } from '@nx/devkit';
 import * as path from 'path';
+import { writeAgentFiles } from '../../lib/agents/agents';
 import { addToGitignore, updateDependencies } from '../../lib/utils';
 import { cicdGenerator } from '../misc/cicd/cicd';
 import type { NormalizedPresetGeneratorSchema } from './schema';
@@ -37,6 +38,8 @@ export async function presetGenerator(
     projectRoot,
     normalizedOptions
   );
+
+  writeAgentFiles(tree);
 
   addToGitignore(
     tree,

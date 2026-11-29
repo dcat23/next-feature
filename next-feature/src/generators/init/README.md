@@ -9,6 +9,7 @@ The Init generator is an **automatic setup generator** that runs when you first 
 - **Plugin Registration** - Registers next-feature in `nx.json` generators section
 - **Configuration Setup** - Initializes Nx workspace configuration for generators
 - **Dependency Installation** - Adds `@next-feature/client`, `@next-feature/logging` and the next-feature plugin (dev dependency)
+- **Coding agent files** - Writes `.claude/skills/next-feature/SKILL.md` (generator workflow, conventions and every generator's options) and next-feature's marked block in `AGENTS.md`, keeping the rest of that file. Re-run init after upgrading the plugin to refresh both
 
 This generator ensures your workspace is properly configured before running other generators.
 

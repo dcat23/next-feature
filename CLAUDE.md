@@ -81,6 +81,7 @@ The plugin follows an Nx plugin structure with generators organized by category:
 **Special Generators**
 - `init` - Initializes workspace configuration
 - `preset` - Applies predefined configurations
+- Both write the coding agent files (`writeAgentFiles()`, `src/lib/agents/`): `.claude/skills/next-feature/SKILL.md` (overwritten) and next-feature's `<!-- next-feature configuration start/end-->` block in `AGENTS.md` (the rest is kept, like Nx's own block). Workflow and conventions prose lives in `lib/agents/files/*.md`; per-generator summaries/examples in `GENERATOR_GUIDE` (`guide.ts`); options are rendered from each `schema.json` at generation time (minus `skipFormat`, `x-deprecated`, `hidden`), so schema descriptions are agent-facing: keep them accurate. `agents.spec.ts` fails when a `generators.json` entry is neither in `GENERATOR_GUIDE` nor `UNDOCUMENTED_GENERATORS`, or an example uses an unknown option
 
 ### Executors (`src/executors/`)
 

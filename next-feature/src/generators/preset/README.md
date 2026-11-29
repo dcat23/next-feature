@@ -146,6 +146,15 @@ A base TailwindCSS configuration is generated with:
 - **Plugin setup** ready for extensions
 - **Dark mode support** pre-configured
 
+### Coding agent files
+
+So coding agents use the generators instead of hand-writing what they produce, the workspace gets:
+
+- `.claude/skills/next-feature/SKILL.md`: a skill (loaded by Claude Code and other agents that read `.claude/skills`) with the workflow (map a request to generator calls, preview with `--dry-run`, apply, fill in the generated stubs), the conventions generated code follows, and every generator with its options, rendered from the generators' schemas
+- `AGENTS.md`: the same workflow and conventions plus a generator list, inside a `<!-- next-feature configuration start-->` / `end` block. The rest of the file (your own rules, Nx's block) is kept
+
+Both are written for the installed plugin version. Run `npx nx g next-feature:init` after upgrading to refresh them; it replaces only the skill and the marked block.
+
 ## Typical Workflow
 
 ### Step 1: Initialize Workspace
@@ -298,6 +307,7 @@ The generator:
 ✅ **Updates existing files** - `tsconfig.base.json`, `.gitignore`, `nx.json`
 ✅ **Generates templates** - TailwindCSS config from templates
 ✅ **Adds environment configuration** - Gitignore entries for `.env` files
+✅ **Writes coding agent files** - `.claude/skills/next-feature/SKILL.md` and a block in `AGENTS.md`
 
 ## See Also
 

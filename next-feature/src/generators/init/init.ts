@@ -12,6 +12,8 @@ import {
   PLUGIN_NAME,
   PLUGIN_VERSION,
 } from '../../lib/constants/versions';
+import { writeAgentFiles } from '../../lib/agents/agents';
+
 // init has no options (schema.json is empty)
 export async function initGenerator(tree: Tree) {
   const nxJson = readNxJson(tree) || {};
@@ -24,6 +26,9 @@ export async function initGenerator(tree: Tree) {
     nxJson.generators ??= {};
     updateNxJson(tree, nxJson);
   }
+
+  // the agent skill and AGENTS.md block, refreshed on every init (also after upgrading)
+  writeAgentFiles(tree);
 
   const tasks: GeneratorCallback[] = updateDependencies(tree);
 

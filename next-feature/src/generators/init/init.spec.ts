@@ -33,6 +33,7 @@ describe('init generator', () => {
     const agents = tree.read('AGENTS.md', 'utf-8');
     expect(agents).toMatch(/^# Team rules\n/);
     expect(agents).toContain('<!-- next-feature configuration start-->');
+    expect(tree.exists('.mcp.json')).toBe(true);
   });
 
   it('ensures nx.json has a generators section', async () => {

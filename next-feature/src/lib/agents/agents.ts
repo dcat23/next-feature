@@ -1,4 +1,4 @@
-import { Tree } from '@nx/devkit';
+import { readJson, Tree, writeJson } from '@nx/devkit';
 import { readFileSync } from 'fs';
 import * as path from 'path';
 import { RESPONSE_TYPES, type HttpMethod } from '../constants/http-method';
@@ -11,6 +11,16 @@ export const SKILL_PATH = '.claude/skills/next-feature/SKILL.md';
 export const AGENTS_MD_PATH = 'AGENTS.md';
 export const AGENTS_BLOCK_START = '<!-- next-feature configuration start-->';
 export const AGENTS_BLOCK_END = '<!-- next-feature configuration end-->';
+/** Project-scoped MCP servers (Claude Code; the file Nx's configure-ai-agents writes too) */
+export const MCP_JSON_PATH = '.mcp.json';
+/** The key Nx uses, so `nx configure-ai-agents` sees the server as configured */
+export const NX_MCP_SERVER = 'nx-mcp';
+/**
+ * Nx's MCP server with the workspace tools (nx_generators, nx_generator_schema,
+ * nx_workspace, nx_project_details), which --minimal (Nx's default) hides.
+ * It has no tool that runs a generator: agents run them with `nx g`.
+ */
+export const NX_MCP_CONFIG = { type: 'stdio', command: 'npx', args: ['nx', 'mcp', '--no-minimal'] };
 
 /** Options every generator has that an agent never needs to pass */
 const HIDDEN_OPTIONS = new Set(['skipFormat']);
@@ -142,6 +152,8 @@ export function renderSkill(generators = readGenerators()): string {
     '',
     readContent('workflow.md'),
     '',
+    readContent('mcp.md'),
+    '',
     readContent('conventions.md'),
     '',
     renderActionNames(),
@@ -177,6 +189,8 @@ export function renderAgentsBlock(generators = readGenerators()): string {
     '',
     readContent('workflow.md'),
     '',
+    readContent('mcp.md'),
+    '',
     readContent('conventions.md'),
     '',
     renderActionNames(),
@@ -202,12 +216,35 @@ export function mergeAgentsBlock(existing: string | null, block: string): string
   return `${existing.trimEnd()}\n\n${block}\n`;
 }
 
+interface McpJson {
+  mcpServers?: Record<string, { command?: string; args?: string[] } & Record<string, unknown>>;
+}
+
 /**
- * Writes the agent skill (owned by next-feature, overwritten) and
+ * Adds Nx's MCP server to .mcp.json, keeping other servers. An existing
+ * entry is kept unless it is the one Nx writes (`npx nx mcp`, minimal mode),
+ * which is upgraded to show the generator tools.
+ */
+export function writeMcpConfig(tree: Tree) {
+  const json: McpJson = tree.exists(MCP_JSON_PATH) ? readJson(tree, MCP_JSON_PATH) : {};
+  const existing = json.mcpServers?.[NX_MCP_SERVER];
+  const isNxDefault =
+    existing?.command === 'npx' && JSON.stringify(existing.args) === JSON.stringify(['nx', 'mcp']);
+  if (existing && !isNxDefault) return;
+
+  writeJson(tree, MCP_JSON_PATH, {
+    ...json,
+    mcpServers: { ...json.mcpServers, [NX_MCP_SERVER]: { ...existing, ...NX_MCP_CONFIG } },
+  });
+}
+
+/**
+ * Writes the agent skill (owned by next-feature, overwritten),
  * next-feature's block in AGENTS.md (the rest of the file is kept), so both
- * match this plugin version's generators.
+ * match this plugin version's generators, and Nx's MCP server in .mcp.json.
  */
 export function writeAgentFiles(tree: Tree) {
+  writeMcpConfig(tree);
   const generators = readGenerators();
   tree.write(SKILL_PATH, renderSkill(generators));
   tree.write(

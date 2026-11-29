@@ -58,3 +58,7 @@ vite.config.*.timestamp*
 vitest.config.*.timestamp*
 
 .env
+
+# Claude Code (skills in .claude/skills are committed)
+.claude/worktrees
+.claude/settings.local.json

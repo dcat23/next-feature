@@ -3,63 +3,63 @@
     "init": {
       "factory": "./src/generators/init/init",
       "schema": "./src/generators/init/schema.json",
-      "description": "init generator"
+      "description": "Install next-feature in a workspace: plugin and library dependencies, plus the coding agent files (.claude skill, AGENTS.md block, Nx MCP server in .mcp.json). Re-run after upgrading"
     },
     "dotenv": {
       "factory": "./src/generators/misc/dotenv/dotenv",
       "schema": "./src/generators/misc/dotenv/schema.json",
-      "description": "dotenv generator"
+      "description": "Set or remove env vars across a project's .env* files and keep its lib/config/env.ts zod schema in sync, optionally in other projects too"
     },
     "feature": {
       "factory": "./src/generators/project/feature/feature",
       "schema": "./src/generators/project/feature/schema.json",
-      "description": "feature generator"
+      "description": "Feature library in features/<name> for a domain's actions, hooks, components and stores; --type adds client, logging, auth (NextAuth v5) or ui (shadcn) scaffolding"
     },
     "preset": {
       "factory": "./src/generators/preset/preset",
       "schema": "./src/generators/preset/schema.json",
-      "description": "preset generator",
+      "description": "Workspace preset used by create-next-feature: root README, .gitignore, CI workflow and coding agent files",
       "x-use-standalone-layout": true
     },
     "component": {
       "factory": "./src/generators/code/component/component",
       "schema": "./src/generators/code/component/schema.json",
-      "description": "component generator"
+      "description": "React component (generic, modal, card, form), App Router route file (page, layout, loading, error, route, ...) or a shadcn component added to a ui feature"
     },
     "store": {
       "factory": "./src/generators/code/store/store",
       "schema": "./src/generators/code/store/schema.json",
-      "description": "store generator"
+      "description": "Zustand store, or a React Context provider, with TypeScript types"
     },
     "copy-deps": {
       "factory": "./src/generators/tool/copy-deps/copy-deps",
       "schema": "./src/generators/tool/copy-deps/schema.json",
-      "description": "copy-deps generator"
+      "description": "Copy dependencies from a project's package.json to the workspace root package.json"
     },
     "application": {
       "factory": "./src/generators/project/application/application",
       "schema": "./src/generators/project/application/schema.json",
-      "description": "application generator"
+      "description": "Next.js app in apps/<name> with Tailwind v4, shadcn, logging, tracing, health routes, proxy.ts and startup env validation; --useAuth adds NextAuth"
     },
     "declaration": {
       "factory": "./src/generators/code/declaration/declaration",
       "schema": "./src/generators/code/declaration/schema.json",
-      "description": "declaration generator"
+      "description": "Standalone TypeScript type, constant or utility in lib/types, lib/constants or lib/utils"
     },
     "action": {
       "factory": "./src/generators/code/action/action",
       "schema": "./src/generators/code/action/schema.json",
-      "description": "action generator"
+      "description": "Server-only API call wrapped in withApi, with its request/response contract, a TanStack Query hook and 'use server' wrapper, or a form action"
     },
     "hook": {
       "factory": "./src/generators/code/hook/hook",
       "schema": "./src/generators/code/hook/schema.json",
-      "description": "hook generator"
+      "description": "TanStack Query hook (useQuery for GET actions, useMutation otherwise) for an existing action, calling its 'use server' wrapper"
     },
     "client-config": {
       "factory": "./src/generators/misc/client-config/client-config",
       "schema": "./src/generators/misc/client-config/schema.json",
-      "description": "client config generator"
+      "description": "Named ApiClient in lib/config/client.ts with its own base URL env var, for calling another backend"
     },
     "docker": {
       "factory": "./src/generators/misc/docker/docker",

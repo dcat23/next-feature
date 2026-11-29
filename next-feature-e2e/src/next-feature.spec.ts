@@ -105,6 +105,41 @@ describe('next-feature', () => {
     expect(read('AGENTS.md')).toBe(agents);
   });
 
+  it(
+    "should let an agent discover a generator through .mcp.json's Nx MCP server and run it with nx g",
+    async () => {
+      const server = readJson('.mcp.json').mcpServers['nx-mcp'];
+      expect(server).toEqual({ type: 'stdio', command: 'npx', args: ['nx', 'mcp', '--no-minimal'] });
+
+      // started the way the agent starts it: the command and args from .mcp.json
+      const mcp = await mcpClient(projectDirectory, server.command, [...server.args, '--disableTelemetry']);
+      try {
+        const tools = (await mcp.request('tools/list')).tools.map((tool: { name: string }) => tool.name);
+        expect(tools).toEqual(expect.arrayContaining(['nx_generators', 'nx_generator_schema', 'nx_workspace']));
+
+        const text = (result: { content: { text: string }[] }) => result.content.map((c) => c.text).join('\n');
+        const generators = text(await mcp.request('tools/call', { name: 'nx_generators', arguments: {} }));
+        expect(generators).toContain('<next-feature:action:[Server-only API call');
+        const schema = text(
+          await mcp.request('tools/call', { name: 'nx_generator_schema', arguments: { generatorName: 'next-feature:action' } }),
+        );
+        expect(schema).toContain('"useHook"');
+      } finally {
+        mcp.close();
+      }
+
+      // no MCP tool runs generators: the agent runs them with nx g
+      const preview = execSync('pnpm exec nx g next-feature:action getOrders -p orders --useTypes --useHook --dry-run --no-interactive', {
+        cwd: projectDirectory,
+        encoding: 'utf-8',
+        env: process.env,
+      });
+      expect(preview).toContain('features/orders/src/lib/actions/order.ts');
+      expect(existsSync(join(projectDirectory, 'features/orders'))).toBe(false);
+    },
+    SLOW
+  );
+
   describe('code generators', () => {
     it('should require projectName instead of falling back to a base project', () => {
       const output = runFailing('pnpm exec nx g next-feature:client-config --no-interactive');
@@ -585,6 +620,54 @@ export async function GET() {
     );
   });
 });
+
+/** A minimal MCP stdio client: newline-delimited JSON-RPC, initialized */
+async function mcpClient(cwd: string, command: string, args: string[]) {
+  const child = spawn(command, args, { cwd, env: process.env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  let nextId = 1;
+  let buffer = '';
+  child.stdout.setEncoding('utf-8');
+  child.stdout.on('data', (chunk: string) => {
+    buffer += chunk;
+    let newline: number;
+    while ((newline = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, newline);
+      buffer = buffer.slice(newline + 1);
+      let message: { id?: number; result?: unknown; error?: { message: string } };
+      try {
+        message = JSON.parse(line);
+      } catch {
+        continue; // not a JSON-RPC message
+      }
+      const waiter = message.id === undefined ? undefined : pending.get(message.id);
+      if (!waiter) continue;
+      pending.delete(message.id as number);
+      if (message.error) waiter.reject(new Error(message.error.message));
+      else waiter.resolve(message.result);
+    }
+  });
+  child.on('exit', (code) => {
+    for (const { reject } of pending.values()) reject(new Error(`MCP server exited (${code})`));
+    pending.clear();
+  });
+  const send = (message: object) => child.stdin.write(`${JSON.stringify(message)}\n`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON-RPC results are untyped
+  const request = (method: string, params: object = {}): Promise<any> =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      send({ jsonrpc: '2.0', id, method, params });
+    });
+
+  await request('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'next-feature-e2e', version: '0' },
+  });
+  send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  return { request, close: () => child.kill() };
+}
 
 function hasDocker(): boolean {
   try {

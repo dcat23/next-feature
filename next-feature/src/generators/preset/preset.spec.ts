@@ -21,6 +21,7 @@ describe('preset generator', () => {
     await presetGenerator(tree, options);
     expect(tree.read('.claude/skills/next-feature/SKILL.md', 'utf-8')).toMatch(/^---\nname: next-feature\n/);
     expect(tree.read('AGENTS.md', 'utf-8')).toContain('<!-- next-feature configuration start-->');
+    expect(JSON.parse(tree.read('.mcp.json', 'utf-8') ?? '{}').mcpServers['nx-mcp'].args).toEqual(['nx', 'mcp', '--no-minimal']);
   });
   it('should gitignore env files except .env.example', async () => {
     await presetGenerator(tree, options);

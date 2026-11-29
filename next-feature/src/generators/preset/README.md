@@ -152,6 +152,7 @@ So coding agents use the generators instead of hand-writing what they produce, t
 
 - `.claude/skills/next-feature/SKILL.md`: a skill (loaded by Claude Code and other agents that read `.claude/skills`) with the workflow (map a request to generator calls, preview with `--dry-run`, apply, fill in the generated stubs), the conventions generated code follows, and every generator with its options, rendered from the generators' schemas
 - `AGENTS.md`: the same workflow and conventions plus a generator list, inside a `<!-- next-feature configuration start-->` / `end` block. The rest of the file (your own rules, Nx's block) is kept
+- `.mcp.json`: Nx's MCP server (`nx-mcp`: `npx nx mcp --no-minimal`), so agents can list generators (`nx_generators`), read their options (`nx_generator_schema`) and inspect projects (`nx_workspace`). `--no-minimal` turns those tools on (Nx's default hides them). The server can't run generators; agents run them with `nx g`. Other servers in the file are kept, and so is a customised `nx-mcp` entry; the minimal one `nx configure-ai-agents` writes is upgraded. Claude Code asks you to approve project MCP servers the first time
 
 Both are written for the installed plugin version. Run `npx nx g next-feature:init` after upgrading to refresh them; it replaces only the skill and the marked block.
 
@@ -307,7 +308,7 @@ The generator:
 ✅ **Updates existing files** - `tsconfig.base.json`, `.gitignore`, `nx.json`
 ✅ **Generates templates** - TailwindCSS config from templates
 ✅ **Adds environment configuration** - Gitignore entries for `.env` files
-✅ **Writes coding agent files** - `.claude/skills/next-feature/SKILL.md` and a block in `AGENTS.md`
+✅ **Writes coding agent files** - `.claude/skills/next-feature/SKILL.md`, a block in `AGENTS.md` and Nx's MCP server in `.mcp.json`
 
 ## See Also
 

@@ -5,14 +5,19 @@ import {
   AGENTS_BLOCK_END,
   AGENTS_BLOCK_START,
   AGENTS_MD_PATH,
+  MCP_JSON_PATH,
   mergeAgentsBlock,
+  NX_MCP_CONFIG,
   readGenerators,
   renderAgentsBlock,
   renderOptions,
   renderSkill,
   SKILL_PATH,
   writeAgentFiles,
+  writeMcpConfig,
 } from './agents';
+import { readFileSync } from 'fs';
+import * as path from 'path';
 import { GENERATOR_GUIDE, UNDOCUMENTED_GENERATORS } from './guide';
 
 describe('agent files', () => {
@@ -46,6 +51,15 @@ describe('agent files', () => {
             expect({ example, flag, known: options.includes(flag) }).toEqual({ example, flag, known: true });
           }
         }
+      }
+    });
+
+    it('gives every generator a real description (nx_generators shows them to agents)', () => {
+      const { generators: registered } = JSON.parse(
+        readFileSync(path.join(__dirname, '../../../generators.json'), 'utf-8'),
+      ) as { generators: Record<string, { description: string }> };
+      for (const [name, { description }] of Object.entries(registered)) {
+        expect({ name, placeholder: /^[\w -]+ generator$/i.test(description) }).toEqual({ name, placeholder: false });
       }
     });
 
@@ -106,6 +120,50 @@ describe('agent files', () => {
       expect(skill).toContain("import 'server-only'");
       expect(skill).toMatch(/^\| GET \| `read`, `get`, `fetch`/m);
       expect(skill).toMatch(/^\| DELETE \| .*`remove`/m);
+    });
+  });
+
+  describe('.mcp.json', () => {
+    let tree: Tree;
+
+    beforeEach(() => {
+      tree = createTreeWithEmptyWorkspace();
+    });
+
+    const read = () => JSON.parse(tree.read(MCP_JSON_PATH, 'utf-8') ?? '{}');
+
+    it("adds Nx's MCP server with the generator tools", () => {
+      writeAgentFiles(tree);
+      expect(read()).toEqual({
+        mcpServers: { 'nx-mcp': { type: 'stdio', command: 'npx', args: ['nx', 'mcp', '--no-minimal'] } },
+      });
+    });
+
+    it('keeps other servers', () => {
+      tree.write(MCP_JSON_PATH, JSON.stringify({ mcpServers: { db: { command: 'db-mcp' } } }));
+      writeMcpConfig(tree);
+      expect(read().mcpServers).toEqual({ db: { command: 'db-mcp' }, 'nx-mcp': NX_MCP_CONFIG });
+    });
+
+    it("upgrades the minimal entry nx configure-ai-agents writes", () => {
+      tree.write(MCP_JSON_PATH, JSON.stringify({ mcpServers: { 'nx-mcp': { type: 'stdio', command: 'npx', args: ['nx', 'mcp'] } } }));
+      writeMcpConfig(tree);
+      expect(read().mcpServers['nx-mcp']).toEqual(NX_MCP_CONFIG);
+    });
+
+    it('keeps a customised entry', () => {
+      const custom = { type: 'stdio', command: 'pnpm', args: ['exec', 'nx', 'mcp', '--tools', 'nx_*'] };
+      tree.write(MCP_JSON_PATH, JSON.stringify({ mcpServers: { 'nx-mcp': custom } }));
+      writeMcpConfig(tree);
+      expect(read().mcpServers['nx-mcp']).toEqual(custom);
+    });
+
+    it('points agents at the MCP tools and at nx g for running', () => {
+      for (const content of [renderSkill(generators), renderAgentsBlock(generators)]) {
+        expect(content).toContain('## Nx MCP server');
+        expect(content).toContain('`nx_generator_schema`');
+        expect(content).toContain('--no-minimal');
+      }
     });
   });
 

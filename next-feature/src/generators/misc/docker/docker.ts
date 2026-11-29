@@ -17,12 +17,13 @@ import {
   resolveNodeVersion,
   resolvePackageManager,
 } from '../../../lib/utils/package-manager';
+import { addComposeService, hasComposeService } from '../../../lib/utils/compose';
+import { POSTGRES_SERVICE } from '../../project/feature/utils/database';
 import type { DockerGeneratorSchema } from './schema';
 
 export { resolveNodeVersion, resolvePackageManager };
 
 const NEXT_CONFIG_FILES = ['next.config.js', 'next.config.mjs', 'next.config.ts'];
-const COMPOSE_FILES = ['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml'];
 const CONTAINER_PORT = 3000;
 
 /** Package manager caches mounted during install, so rebuilds reuse downloads */
@@ -75,7 +76,38 @@ function updateDockerignore(tree: Tree) {
   tree.write('.dockerignore', `${existing}${separator}${header}${missing.join('\n')}\n`);
 }
 
-function serviceBlock(projectName: string, projectRoot: string, port: number, hasAuth: boolean) {
+/**
+ * The app's DATABASE_URL with the compose postgres service as its host, when
+ * the app's .env points it at this machine (localhost inside the container is
+ * the container itself)
+ */
+export function containerDatabaseUrl(tree: Tree, projectRoot: string): string | undefined {
+  const env = tree.read(joinPathFragments(projectRoot, '.env'), 'utf-8') ?? '';
+  const value = env.match(/^DATABASE_URL=["']?([^"'\n]+)["']?\s*$/m)?.[1];
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname)) return undefined;
+    url.hostname = POSTGRES_SERVICE;
+    url.port = '5432';
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function serviceBlock(projectName: string, projectRoot: string, port: number, hasAuth: boolean, database?: { url?: string }) {
+  const databaseEnv = database?.url
+    ? `
+      # the compose ${POSTGRES_SERVICE} service, not this container's localhost
+      DATABASE_URL: '${database.url}'`
+    : '';
+  const dependsOn = database
+    ? `
+    depends_on:
+      ${POSTGRES_SERVICE}:
+        condition: service_healthy`
+    : '';
   const authEnv = hasAuth
     ? `
       # Auth.js callbacks must use the URL the browser sees
@@ -95,34 +127,23 @@ function serviceBlock(projectName: string, projectRoot: string, port: number, ha
       - path: ${projectRoot}/.env
         required: false
     environment:
-      PORT: '${CONTAINER_PORT}'${authEnv}
+      PORT: '${CONTAINER_PORT}'${authEnv}${databaseEnv}
     extra_hosts:
-      - 'host.docker.internal:host-gateway'
+      - 'host.docker.internal:host-gateway'${dependsOn}
     restart: unless-stopped
 `;
 }
 
 /**
- * Adds the service to the workspace root compose file (created if missing).
- * The block goes right after `services:`, so other top-level sections
- * (volumes, networks) are left alone; an existing service is never touched.
+ * Adds the app's service to the workspace root compose file (created if
+ * missing). With the database feature's postgres service in the file, the app
+ * waits for it and reaches it by service name.
  */
 function updateCompose(tree: Tree, projectName: string, projectRoot: string, port: number, hasAuth: boolean) {
-  const file = COMPOSE_FILES.find((name) => tree.exists(name)) ?? 'compose.yaml';
-  const content = tree.read(file, 'utf-8') ?? '';
-  const block = serviceBlock(projectName, projectRoot, port, hasAuth);
-
-  if (new RegExp(`^  ${projectName}:\\s*$`, 'm').test(content)) {
-    logger.info(`docker: ${file} already has a "${projectName}" service, leaving it unchanged`);
-    return;
-  }
-  if (/^services:[ \t]*$/m.test(content)) {
-    const normalized = content.endsWith('\n') ? content : `${content}\n`;
-    tree.write(file, normalized.replace(/^services:[ \t]*\n/m, (line) => `${line}${block}`));
-    return;
-  }
-  const separator = content && !content.endsWith('\n') ? '\n' : '';
-  tree.write(file, `${content}${separator}services:\n${block}`);
+  const database = hasComposeService(tree, POSTGRES_SERVICE)
+    ? { url: containerDatabaseUrl(tree, projectRoot) }
+    : undefined;
+  addComposeService(tree, projectName, serviceBlock(projectName, projectRoot, port, hasAuth, database));
 }
 
 /** app/ directory of a Next.js App Router project (app/ or src/app/) */

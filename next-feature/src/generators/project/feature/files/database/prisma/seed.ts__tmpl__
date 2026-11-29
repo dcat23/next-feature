@@ -1,0 +1,24 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../src/generated/prisma/client';
+
+// Runs with `npx nx run <%= name %>:db-seed`. It builds its own client:
+// lib/db is server-only (it imports 'server-only', which only resolves inside
+// Next.js).
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+
+async function main() {
+  // An example matching the example User model: replace it with your own
+  await db.user.upsert({
+    where: { email: 'admin@example.com' },
+    update: {},
+    create: { email: 'admin@example.com', name: 'Admin' },
+  });
+}
+
+try {
+  await main();
+} finally {
+  await db.$disconnect();
+}

@@ -2,6 +2,7 @@ import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import { getPackageManagerVersion, readProjectConfiguration, Tree, updateJson } from '@nx/devkit';
 import { applicationGenerator } from '../../project/application/application';
 import { libraryGenerator } from '@nx/js';
+import { addPostgresService } from '../../project/feature/utils/database';
 import { dockerGenerator, resolveNodeVersion } from './docker';
 
 jest.mock('@nx/devkit', () => ({
@@ -172,6 +173,31 @@ describe('docker generator', () => {
       await dockerGenerator(tree, { projectName: 'portal', port: 3002, skipFormat: true });
       expect(compose()).toContain('NEXTAUTH_URL: http://localhost:3002');
       expect(compose()).toContain("AUTH_TRUST_HOST: 'true'");
+    });
+
+    describe('with the database feature postgres service', () => {
+      beforeEach(() => addPostgresService(tree, 'db'));
+
+      it('waits for postgres and reaches it by service name', async () => {
+        tree.write('apps/web/.env', 'DATABASE_URL=postgresql://postgres:postgres@localhost:5432/db?schema=public\n');
+        await dockerGenerator(tree, { projectName: 'web', skipFormat: true });
+        expect(compose()).toContain("      DATABASE_URL: 'postgresql://postgres:postgres@postgres:5432/db?schema=public'");
+        expect(compose()).toContain('    depends_on:\n      postgres:\n        condition: service_healthy\n');
+      });
+
+      it("keeps a DATABASE_URL that doesn't point at this machine", async () => {
+        tree.write('apps/web/.env', 'DATABASE_URL="postgresql://u:p@db.example.com:5432/app"\n');
+        await dockerGenerator(tree, { projectName: 'web', skipFormat: true });
+        expect(compose()).not.toMatch(/^ {6}DATABASE_URL:/m);
+        expect(compose()).toContain('depends_on:');
+      });
+    });
+
+    it('adds no database wiring without a postgres service', async () => {
+      tree.write('apps/web/.env', 'DATABASE_URL=postgresql://postgres:postgres@localhost:5432/db\n');
+      await dockerGenerator(tree, { projectName: 'web', skipFormat: true });
+      expect(compose()).not.toContain('DATABASE_URL');
+      expect(compose()).not.toContain('depends_on');
     });
 
     it('is skipped with compose: false', async () => {

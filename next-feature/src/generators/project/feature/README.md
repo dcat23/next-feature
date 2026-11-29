@@ -41,7 +41,8 @@ npx nx g next-feature:feature --name=users --directory=libs/users
 | Option | Type | Default | Alias | Description |
 |--------|------|---------|-------|-------------|
 | `--name` | string | required | positional | Name of the feature library |
-| `--type` | `logging \| client \| auth \| ui \| generic` | `generic` | `-t` | Type of feature library to scaffold |
+| `--type` | `logging \| client \| auth \| ui \| database \| generic` | `generic` | `-t` | Type of feature library to scaffold |
+| `--kind` | `prisma` | `prisma` | — | `database` type only: the ORM |
 | `--directory` | string | `features/[name]` | `-d` | Override the output directory |
 | `--orgName` | string | — | `--org` | Organization prefix for import paths (`@myorg/[name]`) |
 | `--skipFormat` | boolean | false | — | Skip prettier formatting (used internally for chained generators) |
@@ -60,6 +61,7 @@ The `type` is inferred from `name` when `type` is `generic` or omitted:
 | `client` | `client` |
 | `auth` | `auth` |
 | `ui` | `ui` |
+| `database` | `database` |
 | anything else | `generic` |
 
 An explicit `--type` always takes precedence over inference.
@@ -295,6 +297,55 @@ npx nx run ui:shadcn --action=apply --preset=<preset>      # change the style
 This runs `npx shadcn@4.23.0 <args>` (pinned in `SHADCN_CLI_VERSION`: registry content is fetched live, but the CLI's behaviour changes between minors) in the project's root, where `components.json` resolves the `utils`/`ui`/`hooks` aliases to this feature's own `src/`. No components are pre-generated. `--action=init` installs the style base rather than running `shadcn init`, which prompts to overwrite `components.json` and, when forced, takes its aliases from the first tsconfig path (another project in an Nx workspace). A real init is still `--args="init --force"`.
 
 The app that renders these components compiles their Tailwind classes: the application generator's `app/global.css` `@source`s `features/` for that.
+
+### `database` type — additional files
+
+A server-only database client for the apps that import this feature. `--kind` picks the ORM; `prisma` (Prisma 7 with the PostgreSQL driver adapter, `@prisma/adapter-pg`) is the only kind so far, and the targets are named by role so another kind can fill the same ones.
+
+```
+features/[name]/
+├── prisma.config.ts              # schema/migrations paths, seed command, DATABASE_URL
+├── prisma/
+│   ├── schema.prisma             # PostgreSQL; an example User model to replace
+│   ├── seed.ts                   # db-seed (its own client: lib/db is server-only)
+│   └── migrations/               # created by db-migrate; commit them
+├── .env / .env.example           # DATABASE_URL (the compose postgres service)
+└── src/
+    ├── generated/prisma/         # the generated client: db-generate, gitignored
+    ├── lib/db/client.ts          # db: one PrismaClient per process, created on first use
+    ├── lib/db/health.ts          # checkDatabase(): SELECT 1, for readiness probes
+    ├── index.ts                  # model and Prisma types only
+    └── server.ts                 # db, checkDatabase, Prisma ('server-only')
+```
+
+```ts
+// a server component, route handler or 'use server' action in the app
+import { db } from '@feature/db/server';
+
+const users = await db.user.findMany();
+```
+
+**Targets** (the Prisma CLI in the project root; Nx loads `DATABASE_URL` from the project's `.env`):
+
+| Target | Runs | Use |
+|--------|------|-----|
+| `db-generate` | `prisma generate` | Generates `src/generated/prisma`. Cached on the schema |
+| `db-migrate` | `prisma migrate dev` | Creates a migration from schema changes and applies it: `nx run db:db-migrate --name=<change>`. Creates the database if missing |
+| `db-migrate-deploy` | `prisma migrate deploy` | Applies committed migrations, never creates any (production, CI) |
+| `db-seed` | `prisma db seed` | Runs `prisma/seed.ts` (Prisma 7 no longer seeds after migrate) |
+| `db-studio` | `prisma studio` | Browses the data |
+
+**The generated client is gitignored**, so whatever compiles this feature's source runs `db-generate` first: the feature's own `build` and `test` depend on it, and the generator adds `^db-generate` to the `build`, `dev` and `test` target defaults in `nx.json`, so apps importing the feature (through its path alias, not its build) generate it too. CI, Docker and Vercel builds need no database for it. Prisma 7's `migrate dev` doesn't regenerate the client: a running dev server picks up schema changes after `nx run db:db-generate`.
+
+**The client is created on first use**, not on import: `next build` (which imports routes to collect page data) needs no `DATABASE_URL`. A query without one throws instead of `pg` falling back to its localhost defaults. The client is cached on `globalThis` (keyed by import path), so dev reloads reuse one connection pool.
+
+**Environment.** `DATABASE_URL` is required in this feature's `.env` (for the targets) and in the environment of every app that queries it. Add it to the app with `nx g next-feature:dotenv -p <app> --set DATABASE_URL=...`, which also puts it in the app's `env.ts` so startup validation catches it missing.
+
+**Local database.** The workspace root `compose.yaml` gets a `postgres` service (`postgres:17-alpine`, volume `postgres-data`, `pg_isready` healthcheck) shared by every database feature: `docker compose up -d postgres`. Each feature's `DATABASE_URL` names its own database (the project name in snake_case), which `db-migrate` creates. The docker generator wires apps to it: `depends_on` the healthy service and, when the app's `.env` points `DATABASE_URL` at localhost, the same URL with host `postgres` inside the container.
+
+**Readiness.** Add `checkDatabase` to the app's `lib/config/health.ts` `readinessChecks` so `/api/ready` returns 503 while the database is unreachable.
+
+**Dependencies.** `@prisma/client` and `@prisma/adapter-pg` (which brings `pg`) are declared in this feature's `package.json` (caret ranges), so the build keeps them external; `prisma` and `tsx` are workspace dev dependencies. The generated client's Node builtins (`node:buffer`, `node:path`, `node:process`, `node:url`) are in `vite.config.mts`'s `extraExternals`, since Vite would replace them with browser shims. In pnpm workspaces the generator approves `prisma` and `@prisma/engines` in `pnpm-workspace.yaml`'s `allowBuilds` (pnpm 11 fails the install on unapproved install scripts).
 
 ### `generic` type
 

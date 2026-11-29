@@ -1,0 +1,16 @@
+import { defineConfig } from 'prisma/config';
+
+// Run the Prisma CLI through this project's Nx targets (db-generate,
+// db-migrate, db-migrate-deploy, db-seed, db-studio): Nx loads DATABASE_URL
+// from this project's .env, so nothing here reads .env files.
+export default defineConfig({
+  schema: 'prisma/schema.prisma',
+  migrations: {
+    path: 'prisma/migrations',
+    seed: 'tsx prisma/seed.ts',
+  },
+  datasource: {
+    // Optional so db-generate works without a database (CI, Docker builds)
+    url: process.env.DATABASE_URL,
+  },
+});

@@ -30,8 +30,15 @@
     },
     "type": {
       "type": "string",
-      "description": "Type of feature library to create. 'logging' includes only logging config, 'client' creates a reusable API client library with error handling and utilities, 'auth' creates a NextAuth.js configuration with credential + OAuth providers, 'ui' creates a shadcn-ready component library (components.json, cn() util, Tailwind entry) with a 'shadcn' target for pulling in components, 'generic' is a plain feature library.",
-      "enum": ["logging", "client", "auth", "ui", "generic"],
+      "description": "Type of feature library to create. 'logging' includes only logging config, 'client' creates a reusable API client library with error handling and utilities, 'auth' creates a NextAuth.js configuration with credential + OAuth providers, 'ui' creates a shadcn-ready component library (components.json, cn() util, Tailwind entry) with a 'shadcn' target for pulling in components, 'database' creates a server-only database client library (kind: prisma) with its schema, migrations, db-* targets and a local PostgreSQL service in compose.yaml, 'generic' is a plain feature library.",
+      "enum": [
+        "logging",
+        "client",
+        "auth",
+        "ui",
+        "database",
+        "generic"
+      ],
       "default": "generic",
       "alias": "t"
     },
@@ -40,11 +47,21 @@
       "description": "ui type only: skip installing the shadcn style base (shadcn add index: the packages components import, cn() and the theme CSS) after generation. It needs the network; without it, the shadcn target installs the base before the first add.",
       "default": false
     },
+    "kind": {
+      "type": "string",
+      "description": "database type only: the ORM. 'prisma' (Prisma 7 with the PostgreSQL driver adapter): prisma/schema.prisma, prisma.config.ts, migrations in prisma/migrations, the client generated into src/generated/prisma by the db-generate target.",
+      "enum": [
+        "prisma"
+      ],
+      "default": "prisma"
+    },
     "skipFormat": {
       "type": "boolean",
       "description": "Skip prettier code formatting (used internally for chained generators)",
       "default": false
     }
   },
-  "required": ["name"]
+  "required": [
+    "name"
+  ]
 }

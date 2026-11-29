@@ -1,0 +1,8 @@
+import 'server-only';
+
+export { db } from './lib/db/client';
+export { checkDatabase } from './lib/db/health';
+// Prisma's namespace (errors such as Prisma.PrismaClientKnownRequestError,
+// input types) and the model types
+export { Prisma } from './generated/prisma/client';
+export type * from './generated/prisma/client';

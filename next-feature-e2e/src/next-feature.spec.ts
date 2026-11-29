@@ -1,4 +1,4 @@
-import { execSync, spawn } from 'child_process';
+import { type ChildProcess, execSync, spawn } from 'child_process';
 import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from 'http';
 import type { AddressInfo } from 'net';
 import { join, dirname } from 'path';
@@ -615,6 +615,181 @@ export async function GET() {
         expect(read(configPath)).toContain('onAuthenticated: async (config) => {\n    const token');
 
         run('pnpm exec nx build portal');
+      },
+      SLOW
+    );
+  });
+
+  describe('database feature', () => {
+    const write = (path: string, content: string) => {
+      mkdirSync(dirname(join(projectDirectory, path)), { recursive: true });
+      writeFileSync(join(projectDirectory, path), content);
+    };
+    /** Sets DATABASE_URL in a project's .env (Nx loads the feature's for the db-* targets) */
+    const setDatabaseUrl = (envFile: string, url: string) =>
+      write(envFile, read(envFile).replace(/^DATABASE_URL=.*$/m, `DATABASE_URL=${url}`));
+
+    it(
+      'should generate a Prisma feature an app queries from a server component and a server action, migrated through its Nx targets',
+      async () => {
+        run('pnpm exec nx g next-feature:feature db --type=database --no-interactive');
+        // pnpm 11 refuses Prisma's install scripts unless approved (the suite itself relaxes strictDepBuilds)
+        expect(read('pnpm-workspace.yaml')).toMatch(/^allowBuilds:\n(?: {2}.*\n)*? {2}prisma: true$/m);
+        expect(read('compose.yaml')).toContain('image: postgres:');
+
+        run('pnpm exec nx g next-feature:application shop --skipLogging --skipShadcn --no-interactive');
+        // the app needs its own DATABASE_URL (the feature's .env is for the db-* targets)
+        run('pnpm exec nx g next-feature:dotenv -p shop --set DATABASE_URL=postgresql://postgres:postgres@localhost:5432/db --no-interactive');
+
+        // a server component and a 'use server' action querying through the feature
+        write(
+          'apps/shop/app/users/actions.ts',
+          `'use server';
+import { revalidatePath } from 'next/cache';
+import { db } from '@feature/db/server';
+
+export async function createUser(formData: FormData) {
+  await db.user.create({ data: { email: String(formData.get('email')) } });
+  revalidatePath('/users');
+}
+`
+        );
+        write(
+          'apps/shop/app/users/page.tsx',
+          `import { db } from '@feature/db/server';
+import type { User } from '@feature/db';
+import { createUser } from './actions';
+
+export const dynamic = 'force-dynamic';
+
+export default async function UsersPage() {
+  const users: User[] = await db.user.findMany({ orderBy: { email: 'asc' } });
+  return (
+    <main>
+      <ul>
+        {users.map((user) => (
+          <li key={user.id}>{user.email}</li>
+        ))}
+      </ul>
+      <form action={createUser}>
+        <input name="email" type="email" />
+        <button type="submit">Add</button>
+      </form>
+    </main>
+  );
+}
+`
+        );
+        // calls the server action from the server, so the test can exercise it over HTTP
+        write(
+          'apps/shop/app/api/users/route.ts',
+          `import { createUser } from '../../users/actions';
+
+export async function POST(request: Request) {
+  await createUser(await request.formData());
+  return Response.json({ created: true });
+}
+`
+        );
+        const health = 'apps/shop/lib/config/health.ts';
+        write(
+          health,
+          read(health)
+            .replace("import 'server-only';", "import 'server-only';\nimport { checkDatabase } from '@feature/db/server';")
+            .replace('export const readinessChecks: Record<string, ReadinessCheck> = {};', 'export const readinessChecks: Record<string, ReadinessCheck> = {\n  database: checkDatabase,\n};')
+        );
+
+        // the generated client is gitignored: the app's build generates it first (^db-generate)
+        // and builds without a database (the client is created on first query)
+        rmSync(join(projectDirectory, 'features/db/src/generated'), { recursive: true, force: true });
+        run('pnpm exec nx build shop --skip-nx-cache');
+        expect(existsSync(join(projectDirectory, 'features/db/src/generated/prisma/client.ts'))).toBe(true);
+        // the feature's own build keeps the client's Node builtins (no browser shims)
+        run('pnpm exec nx build db --skip-nx-cache');
+        expect(existsSync(join(projectDirectory, 'dist/features/db/_virtual'))).toBe(false);
+        expect(read('dist/features/db/generated/prisma/internal/class.js')).toContain('import("node:buffer")');
+
+        if (!hasDocker()) {
+          console.warn('Docker is not available: skipping the database migrations and queries');
+          return;
+        }
+        const container = 'next-feature-e2e-postgres';
+        execSync(`docker rm -f ${container}`, { stdio: 'ignore' });
+        run(`docker run -d --name ${container} -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17-alpine`);
+        let server: ChildProcess | undefined;
+        try {
+          const ready = await waitFor(() => {
+            try {
+              execSync(`docker exec ${container} pg_isready -U postgres`, { stdio: 'ignore' });
+              return true;
+            } catch {
+              return undefined;
+            }
+          });
+          expect(ready).toBe(true);
+          const url = (database: string) => `postgresql://postgres:postgres@127.0.0.1:55432/${database}?schema=public`;
+
+          // db-migrate creates the database and the first migration, db-seed fills it
+          setDatabaseUrl('features/db/.env', url('shop'));
+          run('pnpm exec nx run db:db-migrate --name=init');
+          const migrations = readdirSync(join(projectDirectory, 'features/db/prisma/migrations'));
+          const init = migrations.find((name) => name.endsWith('_init'));
+          expect(init).toBeDefined();
+          expect(read(`features/db/prisma/migrations/${init}/migration.sql`)).toContain('CREATE TABLE "User"');
+          run('pnpm exec nx run db:db-seed');
+
+          // db-migrate-deploy applies the committed migrations to another database
+          execSync(`docker exec ${container} psql -U postgres -c "CREATE DATABASE deployed"`, { stdio: 'ignore' });
+          setDatabaseUrl('features/db/.env', url('deployed'));
+          run('pnpm exec nx run db:db-migrate-deploy');
+          const tables = execSync(`docker exec ${container} psql -U postgres -d deployed -tAc "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"`, { encoding: 'utf-8' });
+          expect(tables.split('\n')).toContain('User');
+
+          // the built app against the seeded database
+          const port = 3998;
+          server = spawn('pnpm', ['exec', 'nx', 'serve', 'shop', '--configuration=production', `--port=${port}`, '--skip-nx-cache'], {
+            cwd: projectDirectory,
+            // the app's .env (startup validation exits on missing variables), against the seeded database
+            env: {
+              ...process.env,
+              ...Object.fromEntries(
+                read('apps/shop/.env')
+                  .split('\n')
+                  .map((line) => line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/))
+                  .filter((match): match is RegExpMatchArray => !!match)
+                  .map(([, key, value]) => [key, value.replace(/^(['"])(.*)\1$/, '$2')])
+              ),
+              DATABASE_URL: url('shop'),
+              NODE_ENV: 'production',
+              NX_LOAD_DOT_ENV_FILES: 'false',
+              NX_DAEMON: 'false',
+              NX_TUI: 'false',
+            },
+            stdio: 'ignore',
+            detached: true,
+          });
+          const status = (path: string) => httpGet(`http://127.0.0.1:${port}${path}`).then((r) => r.status).catch(() => 0);
+          expect(await waitFor(async () => ((await status('/api/ready')) === 200 ? true : undefined))).toBe(true);
+          expect((await httpGet(`http://127.0.0.1:${port}/users`)).body).toContain('admin@example.com');
+
+          // the server action, called by the route handler
+          const created = execSync(`curl -s -X POST -F email=new@example.com http://127.0.0.1:${port}/api/users`, { encoding: 'utf-8' });
+          expect(JSON.parse(created)).toEqual({ created: true });
+          expect((await httpGet(`http://127.0.0.1:${port}/users`)).body).toContain('new@example.com');
+
+          // readiness fails while the database is down
+          execSync(`docker stop ${container}`, { stdio: 'ignore' });
+          expect(await waitFor(async () => ((await status('/api/ready')) === 503 ? true : undefined))).toBe(true);
+        } finally {
+          if (server?.pid) {
+            try {
+              process.kill(-server.pid, 'SIGKILL');
+            } catch {
+              // already exited
+            }
+          }
+          execSync(`docker rm -f ${container}`, { stdio: 'ignore' });
+        }
       },
       SLOW
     );

@@ -33,8 +33,8 @@ export const GENERATOR_GUIDE: Record<string, GeneratorGuide> = {
   feature: {
     group: 'project',
     summary:
-      'A publishable feature library in `features/<name>`, the home for a domain\'s actions, hooks, components and stores. `--type` adds scaffolding: `client` (API client library), `logging`, `auth` (NextAuth v5 backed by your API), `ui` (shadcn component library).',
-    examples: ['feature users', 'feature auth --type=auth', 'feature ui --type=ui'],
+      'A publishable feature library in `features/<name>`, the home for a domain\'s actions, hooks, components and stores. `--type` adds scaffolding: `client` (API client library), `logging`, `auth` (NextAuth v5 backed by your API), `ui` (shadcn component library), `database` (server-only Prisma client with schema, migrations and `db-*` targets, plus a local PostgreSQL in `compose.yaml`).',
+    examples: ['feature users', 'feature auth --type=auth', 'feature ui --type=ui', 'feature db --type=database'],
   },
   action: {
     group: 'code',

@@ -55,3 +55,15 @@ shadcn components with `npx nx g next-feature:component button -p ui
 **Dependencies.** Feature libraries declare their own dependencies in their
 `package.json` (`react`/`react-dom` as peers); the build keeps declared
 packages external.
+
+**Database** (`feature --type=database`, Prisma 7 + PostgreSQL). Query through
+the feature's server-only `db` (`import { db } from '<feature>/server'`), never
+a new `PrismaClient`; model types for client code come from its `index.ts`.
+Change `prisma/schema.prisma`, then `npx nx run <feature>:db-migrate
+--name=<change>` (creates and applies a migration); deploys run
+`db-migrate-deploy`. The generated client (`src/generated/prisma`) is
+gitignored and built by `db-generate`, which build, dev and test run first
+(Prisma 7's migrate doesn't regenerate it: run `db-generate` for a running dev
+server).
+`docker compose up -d postgres` starts the local database; the app using the
+feature needs `DATABASE_URL` in its own `.env`.

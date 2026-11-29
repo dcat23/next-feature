@@ -22,6 +22,7 @@ export function normalizeFeatureGenerator(
       case 'auth':
       case 'logging':
       case 'ui':
+      case 'database':
         type = normalized.name;
         break;
     }
@@ -30,5 +31,6 @@ export function normalizeFeatureGenerator(
   return {
     ...normalized,
     type,
+    kind: normalized.kind ?? 'prisma',
   };
 }

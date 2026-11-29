@@ -33,7 +33,7 @@ npx nx run web:docker-build          # docker build -f apps/web/Dockerfile -t we
 | `<app>/next.config.js` | `output: 'standalone'` and `outputFileTracingRoot` (the workspace root), **only when `NEXT_OUTPUT=standalone`**, which the Dockerfile sets. `nx serve`, `nx build`, `next start` and Vercel builds are unchanged |
 | `<app>/Dockerfile` | Builder stage: package manager setup, frozen install, `nx build <app>`. Runner stage: `node:<version>-alpine` with only the standalone server, `.next/static` and `public/`, `USER node`, `HEALTHCHECK` |
 | `.dockerignore` (root) | Merged: `**/.env`, `**/.env.*` (keeps `.env.example`), `**/node_modules`, `dist`, `.nx`, `**/.next`, `tmp`, `.git` |
-| `compose.yaml` (root) | The app's service (created if missing; an existing service with the same name is left unchanged) |
+| `compose.yaml` (root) | The app's service (created if missing; an existing service with the same name is left unchanged). With the `postgres` service a database feature adds, the app `depends_on` it being healthy, and a `DATABASE_URL` in the app's `.env` that points at localhost is set to the same URL with host `postgres` (localhost inside the container is the container) |
 | `<app>/project.json` | `docker-build` and `docker-run` targets |
 
 The build context is the **workspace root**: the app imports feature libraries from outside its own directory, and the install needs the root lockfile.

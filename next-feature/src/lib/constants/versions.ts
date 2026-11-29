@@ -59,3 +59,13 @@ export const VERCEL_OTEL_VERSION = "^2.3.0";
 export const OTEL_SDK_VERSION = "^2.12.1";
 /** @vercel/otel's experimental OpenTelemetry peers: api-logs, sdk-logs, instrumentation (`>=0.200 <0.300`) */
 export const OTEL_EXPERIMENTAL_VERSION = "^0.223.2";
+/**
+ * Prisma ORM for the database feature (kind: prisma): the prisma CLI,
+ * @prisma/client and @prisma/adapter-pg are released together and must match.
+ * 7.x: prisma-client generator, prisma.config.ts, driver adapters.
+ */
+export const PRISMA_VERSION = "7.10.1";
+/** tsx runs the database feature's prisma/seed.ts (db-seed target) */
+export const TSX_VERSION = "^4.23.15";
+/** PostgreSQL image of the compose.yaml service the database feature adds for local development */
+export const POSTGRES_IMAGE = "postgres:17-alpine";

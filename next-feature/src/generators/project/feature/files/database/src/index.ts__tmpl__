@@ -1,0 +1,3 @@
+// Client-safe entry: the model and Prisma input types only. The client (db)
+// is server code, exported from server.ts.
+export type * from './generated/prisma/browser';

@@ -1,0 +1,42 @@
+import 'server-only';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../generated/prisma/client';
+import { DATABASE_URL } from '../config/env';
+
+// Dev servers re-evaluate modules on every change: keep one client (one
+// connection pool) per process instead of one per reload
+// (keyed by library, in case an app uses more than one database feature)
+const clients = ((globalThis as typeof globalThis & { __prismaClients?: Record<string, PrismaClient> }).__prismaClients ??= {});
+const KEY = '<%= importPath %>';
+
+function createClient(): PrismaClient {
+  if (!DATABASE_URL) {
+    // pg would otherwise connect to its localhost defaults
+    throw new Error(
+      'DATABASE_URL is not set. Add it to the environment of the app using <%= importPath %> (see <%= projectRoot %>/.env.example).',
+    );
+  }
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });
+}
+
+function client(): PrismaClient {
+  return (clients[KEY] ??= createClient());
+}
+
+/**
+ * The Prisma client, created on first use: importing this module (e.g. while
+ * `next build` collects page data) needs no DATABASE_URL. Server code only.
+ *
+ * ```ts
+ * import { db } from '<%= importPath %>/server';
+ *
+ * const users = await db.user.findMany();
+ * ```
+ */
+export const db: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_, property) {
+    const instance = client();
+    const value = Reflect.get(instance, property, instance);
+    return typeof value === 'function' ? value.bind(instance) : value;
+  },
+});

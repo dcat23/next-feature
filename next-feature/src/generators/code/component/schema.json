@@ -77,7 +77,7 @@
     },
     "export": {
       "type": "boolean",
-      "description": "Export the generated component from project root src/index.ts (default: true)",
+      "description": "Export the generated component from project root src/index.ts (default: false)",
       "default": false,
       "alias": "e"
     }

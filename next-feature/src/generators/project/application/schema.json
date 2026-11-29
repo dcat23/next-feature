@@ -30,7 +30,7 @@
     },
     "skipLogging": {
       "type": "boolean",
-      "description": "Skip Pino logging setup: by default, every app gets registerPino() wired into instrumentation.ts, a sibling '@next-feature/logging' library (via next-feature:feature --type=logging) created if missing, and pino/pino-http/pino-pretty marked as serverExternalPackages in next.config.js. Set this to opt out.",
+      "description": "Skip logging and tracing setup: by default the app depends on @next-feature/logging, instrumentation.ts registers Pino (lib/config/logging.ts) and OpenTelemetry tracing (lib/config/tracing.ts), app/api/log receives browser logs, and the pino packages are marked as serverExternalPackages in next.config.js. Set this to opt out.",
       "default": false
     },
     "skipShadcn": {

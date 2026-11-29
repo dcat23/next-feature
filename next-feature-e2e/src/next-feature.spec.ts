@@ -78,6 +78,33 @@ describe('next-feature', () => {
     expect(readJson('node_modules/next-feature/package.json').version).toBe('0.0.0-e2e');
   });
 
+  it('should write the agent skill and its AGENTS.md block on init, keeping the rest of AGENTS.md', () => {
+    // create-nx-workspace may already have written an AGENTS.md (Nx's own block)
+    const agentsPath = join(projectDirectory, 'AGENTS.md');
+    const before = existsSync(agentsPath) ? read('AGENTS.md') : '';
+    writeFileSync(agentsPath, `${before}\n# Team rules\n`);
+
+    run('pnpm exec nx g next-feature:init --no-interactive');
+
+    const skill = read('.claude/skills/next-feature/SKILL.md');
+    expect(skill).toMatch(/^---\nname: next-feature\n/);
+    // rendered from the installed package's generators.json, schemas and content files
+    expect(skill).toContain('next-feature 0.0.0-e2e');
+    expect(skill).toContain('## Workflow');
+    expect(skill).toMatch(/^#### action$/m);
+    expect(skill).toContain('`--useHook`');
+
+    const agents = read('AGENTS.md');
+    expect(agents).toContain('# Team rules');
+    // formatFiles may reformat the file, so only check Nx's markers survive
+    if (before.includes('<!-- nx configuration start-->')) expect(agents).toContain('<!-- nx configuration end-->');
+    expect(agents.match(/<!-- next-feature configuration start-->/g)).toHaveLength(1);
+
+    // running init again replaces the block instead of adding another
+    run('pnpm exec nx g next-feature:init --no-interactive');
+    expect(read('AGENTS.md')).toBe(agents);
+  });
+
   describe('code generators', () => {
     it('should require projectName instead of falling back to a base project', () => {
       const output = runFailing('pnpm exec nx g next-feature:client-config --no-interactive');

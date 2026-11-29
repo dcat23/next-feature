@@ -17,6 +17,11 @@ describe('preset generator', () => {
     // Tailwind CSS v4 is configured in each app's CSS
     expect(tree.exists('tailwind.base.config.js')).toBeFalsy();
   });
+  it('should write the agent skill and AGENTS.md', async () => {
+    await presetGenerator(tree, options);
+    expect(tree.read('.claude/skills/next-feature/SKILL.md', 'utf-8')).toMatch(/^---\nname: next-feature\n/);
+    expect(tree.read('AGENTS.md', 'utf-8')).toContain('<!-- next-feature configuration start-->');
+  });
   it('should gitignore env files except .env.example', async () => {
     await presetGenerator(tree, options);
     const gitignore = tree.read('.gitignore', 'utf-8');

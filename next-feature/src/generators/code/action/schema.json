@@ -57,12 +57,12 @@
     },
     "file": {
       "type": "string",
-      "description": "Optional: Create or append constants to existing file instead of creating separate file",
+      "description": "File name (without extension) for the action, its contract in lib/types and its other files; actions sharing a file are appended to it (default: the singular resource name, e.g. user for getUsers)",
       "alias": "f"
     },
     "useTypes": {
       "type": "boolean",
-      "description": "Generate TypeScript type definitions in src/lib/types/ (default: true for API actions)",
+      "description": "Generate the request/response contract (types, and a zod schema for methods with a body) in src/lib/types/<file>.ts",
       "default": false,
       "alias": "t"
     },

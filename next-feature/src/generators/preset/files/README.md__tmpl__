@@ -56,16 +56,15 @@ apps/<%= name %>/
 │   │   └── [slug]/
 │   │       └── page.tsx           # Dynamic routes
 │   │
+│   ├── components/                # React components
+│   ├── stores/                    # State management hooks
 │   ├── lib/                       # Application library
 │   │   ├── actions/               # Server actions (API calls, forms, DB ops)
-│   │   ├── components/            # React components
-│   │   ├── stores/                # Zustand state management hooks
 │   │   ├── types/                 # TypeScript type definitions
 │   │   ├── constants/             # Constants and enums
 │   │   ├── utils/                 # Utility functions
-│   │   ├── client/
-│   │   │   └── config.ts          # API client configuration (auto-created)
-│   │   └── axios/                 # HTTP client setup (if enabled)
+│   │   └── config/
+│   │       └── client.ts          # API client configuration (auto-created)
 │   │
 │   ├── public/                    # Static assets
 │   ├── styles/                    # Global styles

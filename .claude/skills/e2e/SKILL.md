@@ -22,6 +22,14 @@ git worktree list           # worktrees inside the repo must be gitignored (.cla
 If one of the four package.json files below is already modified, stop and ask:
 the restore in step 3 would discard that change.
 
+A run that failed in the jest globalSetup (e.g. its `nx run-many -t build`
+broke) leaves verdaccio running on port 4873, and the next run then waits on
+"Local registry started" forever. Check before starting, and kill a leftover:
+
+```bash
+ss -ltnp | grep 4873        # a verdaccio here and no e2e running: kill its pid
+```
+
 ## 2. Run
 
 ```bash

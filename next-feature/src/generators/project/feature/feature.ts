@@ -3,7 +3,7 @@ import { formatFiles, generateFiles, runTasksInSerial, Tree } from '@nx/devkit';
 import { libraryGenerator } from '@nx/next';
 import { existsSync } from 'fs';
 import * as path from 'path';
-import { AXIOS_VERSION, NEXTAUTH_VERSION, OTEL_API_PEER_VERSION, OTEL_API_VERSION, PINO_HTTP_VERSION, PINO_PRETTY_VERSION, PINO_VERSION, PRISMA_VERSION, REACT_PEER_VERSION, SERVER_ONLY_VERSION, SONNER_VERSION, TSX_VERSION, ZOD_VERSION } from '../../../lib/constants/versions';
+import { AXIOS_VERSION, NEXTAUTH_VERSION, OTEL_API_PEER_VERSION, OTEL_API_VERSION, PINO_HTTP_VERSION, PINO_PRETTY_VERSION, PG_VERSION, PINO_VERSION, PRISMA_VERSION, REACT_PEER_VERSION, SERVER_ONLY_VERSION, SONNER_VERSION, TSX_VERSION, ZOD_VERSION } from '../../../lib/constants/versions';
 import { updateDotenv } from '../../../lib/dotenv/dot-env';
 import { updateEnvConfig } from '../../../lib/dotenv/env-config';
 import { writeWildCardPathToTsConfig } from '../../../lib/ts-config';
@@ -133,6 +133,9 @@ export async function featureGenerator(
       // @prisma/client/runtime/* and @prisma/adapter-pg (which brings pg)
       dependencies['@prisma/client'] = PRISMA_VERSION;
       dependencies['@prisma/adapter-pg'] = PRISMA_VERSION;
+      // Next.js keeps pg external (its default serverExternalPackages) and
+      // must resolve it from the app, so it's a direct workspace dependency
+      dependencies['pg'] = PG_VERSION;
       // the CLI behind the db-* targets, and tsx for prisma/seed.ts
       devDependencies['prisma'] = PRISMA_VERSION;
       devDependencies['tsx'] = TSX_VERSION;

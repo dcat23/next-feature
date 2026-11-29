@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios';
 import { ApiError, ApiErrorBuilder } from '../error';
 import { handleAxiosError } from './axios';
+import { handlePrismaError, isPrismaError } from './prisma';
 import { isProblemDetail } from './problem-detail';
 import { handleZodError, isZodError } from './zod';
 
@@ -59,6 +60,12 @@ function handleApiError(error: unknown): ApiError {
 
   if (isZodError(error)) {
     return handleZodError(error);
+  }
+
+  // database actions (actionType db): the app's generated Prisma client,
+  // detected by shape like axios and zod
+  if (isPrismaError(error)) {
+    return handlePrismaError(error);
   }
 
   if (error instanceof Error) {

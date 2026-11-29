@@ -16,14 +16,18 @@
     },
     "actionType": {
       "type": "string",
-      "description": "Type of server action: 'api' for external API calls, 'form' for form submission handling (also writes a 'use server' form action)",
+      "description": "Type of server action: 'api' for external API calls, 'form' for form submission handling (also writes a 'use server' form action), 'db' for a Prisma query through a database feature's db (feature --type=database): the request/response contract comes from the model the name refers to (getUsers -> User)",
       "$default": {
         "$source": "argv",
         "index": 1
       },
       "alias": "a",
       "default": "api",
-      "enum": ["api", "form"],
+      "enum": [
+        "api",
+        "form",
+        "db"
+      ],
       "x-prompt": {
         "message": "What type of action would you like to generate?",
         "type": "list",
@@ -35,6 +39,10 @@
           {
             "value": "form",
             "label": "Form - Handle form submissions and validation"
+          },
+          {
+            "value": "db",
+            "label": "Database - Query a database feature's Prisma client"
           }
         ]
       }
@@ -99,6 +107,10 @@
       "type": "string",
       "description": "Named API client from lib/config/client.ts to call (e.g. payments). Created with the client-config generator if missing. Default: the file's default export"
     },
+    "database": {
+      "type": "string",
+      "description": "actionType 'db': the database feature (project name) whose client the action queries. Default: the target project when it is a database feature, else the workspace's only database feature"
+    },
     "export": {
       "type": "boolean",
       "description": "Export the generated action from project root src/server.ts (default: true)",
@@ -106,5 +118,8 @@
       "alias": "e"
     }
   },
-  "required": ["name", "projectName"]
+  "required": [
+    "name",
+    "projectName"
+  ]
 }

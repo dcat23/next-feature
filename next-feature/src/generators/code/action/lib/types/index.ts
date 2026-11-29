@@ -1,4 +1,5 @@
 import type { HttpMethod } from '../../../../../lib/constants/http-method';
+import type { DatabaseActionContext } from '../utils/database';
 import {
   CodeGeneratorSchema,
   Names,
@@ -8,7 +9,7 @@ import {
 /**
  * Action types - determines what kind of action to generate
  */
-export type ActionType = 'api' | 'form' | 'none'; // none added to skip withApi usage
+export type ActionType = 'api' | 'form' | 'db' | 'none'; // none added to skip withApi usage
 
 /**
  * Action Generator Schema - extends CodeGeneratorSchema
@@ -51,6 +52,12 @@ export interface ActionGeneratorSchema extends CodeGeneratorSchema {
    * Defaults to the file's default export.
    */
   apiClient?: string;
+
+  /**
+   * actionType db: the database feature whose client the action queries.
+   * Defaults to the target project when it is one, else the workspace's only one.
+   */
+  database?: string;
 }
 
 /**
@@ -68,7 +75,11 @@ export interface NormalizedActionGeneratorSchema extends NormalizedCodeGenerator
   configImportPath: string // relative to the action package
   clientName: string // identifier the action calls (`api` for the default export)
   useNamedClient: boolean // import { <clientName> } instead of the default export
-  useApi: boolean; // wrap in withApi (api/form only)
+  useApi: boolean; // wrap in withApi (api/form/db)
+  useDatabase: boolean; // actionType db: query the database feature's db instead of an ApiClient
+  isList: boolean; // the name is plural (getUsers): a list, not one record
+  optionalRequest: boolean; // the action's request may be omitted (api actions, db reads)
+  databaseAction?: DatabaseActionContext; // actionType db, resolved against the workspace
 
   // Request/Response contract, written to the data-type location
   schemaName: string;

@@ -345,7 +345,7 @@ const users = await db.user.findMany();
 
 **Readiness.** Add `checkDatabase` to the app's `lib/config/health.ts` `readinessChecks` so `/api/ready` returns 503 while the database is unreachable.
 
-**Dependencies.** `@prisma/client` and `@prisma/adapter-pg` (which brings `pg`) are declared in this feature's `package.json` (caret ranges), so the build keeps them external; `prisma` and `tsx` are workspace dev dependencies. The generated client's Node builtins (`node:buffer`, `node:path`, `node:process`, `node:url`) are in `vite.config.mts`'s `extraExternals`, since Vite would replace them with browser shims. In pnpm workspaces the generator approves `prisma` and `@prisma/engines` in `pnpm-workspace.yaml`'s `allowBuilds` (pnpm 11 fails the install on unapproved install scripts).
+**Dependencies.** `@prisma/client` and `@prisma/adapter-pg` (which brings `pg`) are declared in this feature's `package.json` (caret ranges), so the build keeps them external; `pg` is also a workspace dependency (Next.js keeps it external by default and resolves it from the app), and `prisma` and `tsx` are workspace dev dependencies. The generated client's Node builtins (`node:buffer`, `node:path`, `node:process`, `node:url`) are in `vite.config.mts`'s `extraExternals`, since Vite would replace them with browser shims. In pnpm workspaces the generator approves `prisma` and `@prisma/engines` in `pnpm-workspace.yaml`'s `allowBuilds` (pnpm 11 fails the install on unapproved install scripts).
 
 ### `generic` type
 

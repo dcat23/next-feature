@@ -152,9 +152,11 @@ describe('next-feature', () => {
       expect(output).toContain("'base' should be one of");
     });
 
-    it('should reject the removed db action type', () => {
+    it('should explain that db actions need a database feature', () => {
+      // no database feature yet (the database feature tests create one)
       const output = runFailing('pnpm exec nx g next-feature:action getUsers -p users --actionType=db --no-interactive');
-      expect(output).toContain("'db' should be one of");
+      expect(output).toContain('actionType db needs a database feature');
+      expect(output).toContain('next-feature:feature db --type=database');
     });
 
     it(
@@ -691,6 +693,62 @@ export async function POST(request: Request) {
 }
 `
         );
+        // generated db actions (#69): a server component reads through the server-only
+        // action, a client component through the hooks, which call the 'use server' wrappers
+        run('pnpm exec nx g next-feature:action getUsers -p shop --actionType=db --useHook --no-interactive');
+        run('pnpm exec nx g next-feature:action createUser -p shop --actionType=db --useHook --no-interactive');
+        expect(read('apps/shop/lib/actions/user.ts')).toContain("import { db } from '@feature/db/server';");
+        expect(read('apps/shop/lib/types/user.ts')).toContain('export const createUserSchema = z.object({\n  email: z.string(),\n  name: z.string().nullish(),\n});');
+        write(
+          'apps/shop/app/members/members.tsx',
+          `'use client';
+import { useState } from 'react';
+import { useCreateUser } from '../../hooks/use-create-user';
+import { useGetUsers } from '../../hooks/use-get-users';
+
+export function Members() {
+  const users = useGetUsers();
+  const createUser = useCreateUser();
+  const [email, setEmail] = useState('');
+  return (
+    <section>
+      <ul>{users.data?.map((user) => <li key={user.id}>{user.email}</li>)}</ul>
+      <input value={email} onChange={(event) => setEmail(event.target.value)} />
+      <button onClick={() => createUser.mutate({ email }, { onSuccess: () => users.refetch() })}>Add</button>
+      {createUser.error && <p>{createUser.error.message}</p>}
+    </section>
+  );
+}
+`
+        );
+        write(
+          'apps/shop/app/members/page.tsx',
+          `import { getUsers } from '../../lib/actions/user';
+import { Members } from './members';
+
+export const dynamic = 'force-dynamic';
+
+export default async function MembersPage() {
+  const response = await getUsers({ email: { endsWith: '@example.com' } });
+  return (
+    <main>
+      <ol>{response.success && response.data.map((user) => <li key={user.id}>{user.email}</li>)}</ol>
+      <Members />
+    </main>
+  );
+}
+`
+        );
+        // the 'use server' wrappers the hooks call, reachable over HTTP for the test
+        write(
+          'apps/shop/app/api/members/route.ts',
+          `import { createUserAction } from '../../../lib/actions/user.action';
+
+export async function POST(request: Request) {
+  return Response.json(await createUserAction(await request.json()));
+}
+`
+        );
         const health = 'apps/shop/lib/config/health.ts';
         write(
           health,
@@ -776,6 +834,26 @@ export async function POST(request: Request) {
           const created = execSync(`curl -s -X POST -F email=new@example.com http://127.0.0.1:${port}/api/users`, { encoding: 'utf-8' });
           expect(JSON.parse(created)).toEqual({ created: true });
           expect((await httpGet(`http://127.0.0.1:${port}/users`)).body).toContain('new@example.com');
+
+          // generated db actions: the server component, then the 'use server' wrapper
+          expect((await httpGet(`http://127.0.0.1:${port}/members`)).body).toContain('admin@example.com');
+          const post = (body: object) =>
+            JSON.parse(
+              execSync(`curl -s -X POST -H 'Content-Type: application/json' -d '${JSON.stringify(body)}' http://127.0.0.1:${port}/api/members`, {
+                encoding: 'utf-8',
+              })
+            );
+          const member = post({ email: 'member@example.com', name: 'Member' });
+          expect(member).toMatchObject({ success: true, data: { email: 'member@example.com', name: 'Member' } });
+          expect((await httpGet(`http://127.0.0.1:${port}/members`)).body).toContain('member@example.com');
+          // Prisma's unique violation as a ProblemDetail, without its message (call site, paths)
+          const duplicate = post({ email: 'member@example.com' });
+          expect(duplicate).toMatchObject({ success: false, error: { status: 409, title: 'Conflict', instance: 'P2002' } });
+          expect(JSON.stringify(duplicate)).not.toContain('invocation');
+          // zod validation from the generated contract
+          const invalid = post({ name: 'No email' });
+          expect(invalid).toMatchObject({ success: false, error: { status: 400 } });
+          expect(Object.keys(invalid.error.errors)).toEqual(['email']);
 
           // readiness fails while the database is down
           execSync(`docker stop ${container}`, { stdio: 'ignore' });

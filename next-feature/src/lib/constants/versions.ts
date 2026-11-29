@@ -69,3 +69,9 @@ export const PRISMA_VERSION = "7.10.1";
 export const TSX_VERSION = "^4.23.15";
 /** PostgreSQL image of the compose.yaml service the database feature adds for local development */
 export const POSTGRES_IMAGE = "postgres:17-alpine";
+/**
+ * pg, the driver behind @prisma/adapter-pg (its range). Declared at the
+ * workspace root: Next.js keeps pg external by default and has to resolve it
+ * from the project, which pnpm's strict node_modules otherwise prevents.
+ */
+export const PG_VERSION = "^8.16.3";

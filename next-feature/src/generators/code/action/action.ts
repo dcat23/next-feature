@@ -2,6 +2,7 @@ import {
   formatFiles,
   generateFiles,
   type GeneratorCallback,
+  logger,
   runTasksInSerial,
   Tree
 } from '@nx/devkit';
@@ -13,13 +14,21 @@ import { addDefaultImport, addNamedImports } from '../../../lib/utils/imports';
 import declarationGenerator from '../declaration/declaration';
 import hookGenerator from '../hook/hook';
 import clientConfigGenerator from '../../misc/client-config/client-config';
-import { normalize } from './lib/utils';
+import { CONFIG_PACKAGE, normalize, relativeImport, TYPES_PACKAGE } from './lib/utils';
 import {
   actionContent,
   apiContent,
   contractContent,
+  databaseContent,
+  databaseContractContent,
+  databaseContractTypes,
   formContent,
 } from './lib/utils/content';
+import { databaseActionContext, databaseOperation, resolveDatabaseFeature } from './lib/utils/database';
+import { DEFAULT_CLIENT_PACKAGE } from '../../misc/client-config/lib/utils';
+import { asCaretRange, updatePackageJsonDependencies } from '../../project/feature/utils';
+import { PLUGIN_VERSION } from '../../../lib/constants/versions';
+import { updateDependencies } from '../../../lib/utils';
 import type { ActionGeneratorSchema } from './schema';
 import type { NormalizedActionGeneratorSchema } from './lib/types';
 
@@ -44,15 +53,41 @@ export async function actionGenerator(
   const normalizedOptions = normalize(options);
   const tasks: GeneratorCallback[] = [];
 
-  const { directory, projectName, sourceRoot, projectType } = await initializeCodeGenerator(
+  const { directory, projectName, projectRoot, sourceRoot, projectType } = await initializeCodeGenerator(
     tree,
     normalizedOptions,
     "action"
   );
 
+  const { useDatabase } = normalizedOptions;
+  if (useDatabase) {
+    // db actions query a database feature's client instead of an ApiClient
+    const feature = resolveDatabaseFeature(tree, projectName, options.database);
+    normalizedOptions.databaseAction = databaseActionContext(
+      tree,
+      feature,
+      normalizedOptions.domain.className,
+      databaseOperation(normalizedOptions.httpMethod, normalizedOptions.isList),
+      feature.isSelf
+        ? {
+            // inside the database feature: its own lib/db and generated types
+            client: relativeImport(normalizedOptions.package, 'lib/db', 'client'),
+            types: relativeImport(TYPES_PACKAGE, 'generated/prisma', 'browser'),
+          }
+        : { client: `${feature.importPath}/server`, types: feature.importPath },
+    );
+    // withApi and its Prisma error handling come from this release's client
+    // package, which API actions get through client-config
+    tasks.push(updateDependencies(tree, { [DEFAULT_CLIENT_PACKAGE]: PLUGIN_VERSION }, {}, { updateExistingVersions: true }));
+    if (projectType === 'library' && normalizedOptions.clientPackage === DEFAULT_CLIENT_PACKAGE) {
+      // a library's build only keeps what its package.json declares external
+      updatePackageJsonDependencies(tree, projectRoot, { [DEFAULT_CLIENT_PACKAGE]: asCaretRange(PLUGIN_VERSION) }, {});
+    }
+  }
+
   // Auto-generate the client config, or the named client the action calls
-  const configPath = path.join(sourceRoot, 'lib/config/client.ts');
-  if (normalizedOptions.useNamedClient || !tree.exists(configPath)) {
+  const configPath = path.join(sourceRoot, `${CONFIG_PACKAGE}/client.ts`);
+  if (!useDatabase && (normalizedOptions.useNamedClient || !tree.exists(configPath))) {
     tasks.push(
       await clientConfigGenerator(tree, {
         projectName,
@@ -76,13 +111,18 @@ export async function actionGenerator(
   // Request schema + Request/Response types, importable from client components
   const typesFile = path.join(sourceRoot, normalizedOptions.typesOutputFile);
   if (hasRequestBody) addNamedImports(tree, typesFile, 'zod', ['z']);
-  await writeCodeFile(tree, typesFile, normalizedOptions, contractContent);
+  if (normalizedOptions.databaseAction) {
+    addNamedImports(tree, typesFile, normalizedOptions.databaseAction.typesImport, databaseContractTypes(normalizedOptions).map((type) => `type ${type}`));
+  }
+  await writeCodeFile(tree, typesFile, normalizedOptions, useDatabase ? databaseContractContent : contractContent);
 
   // Server-only action
   const outputFile = path.join(directory, normalizedOptions.outputFileName);
   ensureFile(tree, 'server', directory, outputFile, normalizedOptions);
   // Actions sharing a file may call different clients
-  if (normalizedOptions.useNamedClient) {
+  if (normalizedOptions.databaseAction) {
+    addNamedImports(tree, outputFile, normalizedOptions.databaseAction.clientImport, ['db']);
+  } else if (normalizedOptions.useNamedClient) {
     addNamedImports(tree, outputFile, normalizedOptions.configImportPath, [normalizedOptions.clientName]);
   } else {
     addDefaultImport(tree, outputFile, normalizedOptions.configImportPath, 'api');
@@ -97,7 +137,7 @@ export async function actionGenerator(
       normalizedOptions.mapperName,
     ]);
   }
-  await writeCodeFile(tree, outputFile, normalizedOptions, apiContent);
+  await writeCodeFile(tree, outputFile, normalizedOptions, useDatabase ? databaseContent : apiContent);
 
   // declarations append their own extension
   const baseFileName = path.parse(normalizedOptions.outputFileName).name;
@@ -147,7 +187,10 @@ export async function actionGenerator(
     );
   }
 
-  if (normalizedOptions.useTypes) {
+  // db contracts use the Prisma model's own type instead of a declared one
+  if (normalizedOptions.useTypes && useDatabase) {
+    logger.info(`action: --useTypes is ignored for actionType db (the contract uses the ${normalizedOptions.domain.className} model type)`);
+  } else if (normalizedOptions.useTypes) {
     tasks.push(
       await declarationGenerator(tree, {
         ...normalizedOptions,

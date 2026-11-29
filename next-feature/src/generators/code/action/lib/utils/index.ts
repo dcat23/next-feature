@@ -22,7 +22,7 @@ export const TYPES_PACKAGE = path.posix.join('lib', DECLARATION_KINDS['data-type
 /** Mappers live in the utility declaration location */
 export const UTILS_PACKAGE = path.posix.join('lib', DECLARATION_KINDS.utility.subDirectory);
 
-function relativeImport(fromPackage: string, toPackage: string, fileName: string) {
+export function relativeImport(fromPackage: string, toPackage: string, fileName: string) {
   const relative = path.posix.relative(fromPackage, toPackage) || '.';
   const importPath = path.posix.join(relative, fileName);
   return importPath.startsWith('.') ? importPath : `./${importPath}`;
@@ -70,7 +70,12 @@ export function normalize(
   const useNamedClient = requestedClient !== DEFAULT_CLIENT_NAME;
   const clientName = requestedClient;
   // 'none' actions return their result directly instead of wrapping it in withApi
-  const useApi = /(api|form)/.test(normalized.actionType);
+  const useApi = /(api|form|db)/.test(normalized.actionType);
+  const useDatabase = normalized.actionType === 'db';
+  // getUsers lists, getUser fetches one (the domain is singularized)
+  const isList = !normalized.names.className.endsWith(domain.className);
+  // db writes need their input; api actions and reads may be called without
+  const optionalRequest = !useDatabase || httpMethod === 'get';
   const schemaName = methodName + 'Schema';
   const requestType = normalized.names.className + 'Request';
   const responseType = normalized.names.className + 'Response';
@@ -106,6 +111,9 @@ export function normalize(
     clientName,
     useNamedClient,
     useApi,
+    useDatabase,
+    isList,
+    optionalRequest,
     schemaName,
     requestType,
     responseType,

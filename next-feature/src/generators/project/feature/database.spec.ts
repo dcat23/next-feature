@@ -1,6 +1,6 @@
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import { readJson, readNxJson, readProjectConfiguration, Tree, updateJson } from '@nx/devkit';
-import { PRISMA_VERSION, TSX_VERSION } from '../../../lib/constants/versions';
+import { PG_VERSION, PRISMA_VERSION, TSX_VERSION } from '../../../lib/constants/versions';
 import { featureGenerator } from './feature';
 import { normalizeFeatureGenerator } from './utils/normalize';
 import { addDbGenerateDependencies, addPostgresService, databaseName, localDatabaseUrl } from './utils/database';
@@ -91,6 +91,8 @@ describe('feature generator: database type', () => {
 
       const workspace = readJson(tree, 'package.json');
       expect(workspace.dependencies['@prisma/client']).toBe(PRISMA_VERSION);
+      // Next.js keeps pg external and resolves it from the workspace
+      expect(workspace.dependencies.pg).toBe(PG_VERSION);
       expect(workspace.devDependencies.prisma).toBe(PRISMA_VERSION);
       expect(workspace.devDependencies.tsx).toBe(TSX_VERSION);
     });

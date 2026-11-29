@@ -1,3 +1,24 @@
+## 0.2.3 (2026-11-29)
+
+### 🚀 Features
+
+- **application:** generate health and readiness routes ([#60](https://github.com/dcat23/next-feature/issues/60))
+- **application:** validate environment variables at startup ([#62](https://github.com/dcat23/next-feature/issues/62))
+- **cicd:** generate GitHub Actions workflows for generated workspaces ([#58](https://github.com/dcat23/next-feature/issues/58))
+- **docker:** generate a Dockerfile, .dockerignore and compose service for applications ([#56](https://github.com/dcat23/next-feature/issues/56))
+- **logging:** add OpenTelemetry tracing correlated with pino logs ([#59](https://github.com/dcat23/next-feature/issues/59))
+- **vercel:** generate vercel.json for applications ([#57](https://github.com/dcat23/next-feature/issues/57))
+
+### 🩹 Fixes
+
+- **application:** remove @nx/next's sample hello route ([427ed97](https://github.com/dcat23/next-feature/commit/427ed97))
+- **application:** propagate trace context to the app's API backends ([f3ac2ee](https://github.com/dcat23/next-feature/commit/f3ac2ee))
+- **client:** make ApiClient's OpenTelemetry spans opt-in ([21d7038](https://github.com/dcat23/next-feature/commit/21d7038))
+
+### ❤️ Thank You
+
+- Devin Catuns
+
 ## 0.2.2 (2026-11-02)
 
 ### 🚀 Features
